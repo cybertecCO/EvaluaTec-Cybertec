@@ -1,31 +1,35 @@
 /**
- * Portada del participante: carrusel de escenas + detalles del formulario.
+ * Portada del participante: entrada en secuencia, carrusel de escenas y detalles
+ * del formulario.
  *
- * El carrusel es una mejora progresiva: sin JavaScript se ve la primera escena quieta
- * y el formulario funciona igual (es un POST normal de Laravel).
+ * Entrada: el <head> marca <html class="js">, y el CSS mantiene todo oculto hasta que
+ * aquí se agrega "is-loaded", cuando la fuente ya está lista (o pasados 1,2 s como
+ * máximo). Así no hay salto de tipografía y cada parte entra a su tiempo.
  *
- * El tiempo de cada escena lo marca la barra de progreso del punto activo (animación
- * CSS); cuando termina (animationend) pasa a la siguiente. Pausar es congelar esa
- * animación al pasar el mouse. Con movimiento reducido no avanza sola.
+ * Carrusel: mejora progresiva. Sin JS se ve la primera escena quieta y el formulario
+ * funciona igual (es un POST normal de Laravel). El tiempo de cada escena lo marca la
+ * barra de progreso del punto activo (animación CSS); al terminar (animationend) pasa
+ * a la siguiente. Pausar es congelar esa animación al pasar el mouse.
  */
 (function () {
-  const LEAVE_MS = 520;
+  const html = document.documentElement;
+  const LEAVE_MS = 800;
   const INTERVAL_MS = 6500;
+  const ESPERA_ESCENA_MS = 1350; // la escena aparece cuando la tarjeta ya llegó
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function iniciarCarrusel(root) {
+    const carousel = root.querySelector('.carousel') || root;
     const slides = [...root.querySelectorAll('.carousel-slide')];
     const captions = [...root.querySelectorAll('.carousel-caption')];
     const dots = [...root.querySelectorAll('.carousel-dot')];
-    let current = slides.findIndex((s) => s.classList.contains('is-active'));
+    let current = -1;
 
     function show(index) {
       if (index === current) return;
 
-      // Los textos (captions) son opcionales: en esta portada viven dentro de cada paso.
-      const salientes = [slides[current], captions[current]];
-      salientes.forEach((el) => {
-        if (!el) return;
+      // Los textos (captions) son opcionales.
+      [slides[current], captions[current]].filter(Boolean).forEach((el) => {
         el.classList.remove('is-active');
         el.classList.add('is-leaving');
         el.setAttribute('aria-hidden', 'true');
@@ -63,19 +67,23 @@
         .addEventListener('animationend', () => show((index + 1) % slides.length));
     });
 
-    // Pausa solo mientras el mouse está sobre la escena o los pasos (no sobre el formulario).
+    // Pausa solo mientras el mouse está sobre las zonas marcadas (o todo el carrusel).
     const zonasPausa = root.querySelectorAll('[data-carousel-pause]');
     (zonasPausa.length ? zonasPausa : [root]).forEach((zona) => {
       zona.addEventListener('pointerenter', () => root.classList.add('is-paused'));
       zona.addEventListener('pointerleave', () => root.classList.remove('is-paused'));
     });
 
-    // Arranca la primera escena con su barra de tiempo.
-    const primera = current < 0 ? 0 : current;
-    current = -1;
+    // La primera escena viene marcada desde el servidor (para el caso sin JS); aquí se
+    // desmarca y se arranca de cero cuando le toca entrar.
     slides.forEach((s) => s.classList.remove('is-active'));
     captions.forEach((c) => c.classList.remove('is-active'));
-    show(primera);
+    dots.forEach((d) => d.classList.remove('is-active'));
+
+    return function arrancar() {
+      show(0);
+      carousel.classList.add('is-ready');
+    };
   }
 
   function iniciarFormulario(form) {
@@ -103,6 +111,19 @@
     });
   }
 
-  document.querySelectorAll('[data-carousel]').forEach(iniciarCarrusel);
+  const arranques = [...document.querySelectorAll('[data-carousel]')].map(iniciarCarrusel);
   document.querySelectorAll('[data-login-form]').forEach(iniciarFormulario);
+
+  // Entrada: espera la fuente (máximo 1,2 s) y deja pasar dos cuadros antes de animar,
+  // para que el navegador ya tenga todo pintado y la animación arranque fluida.
+  const fuenteLista = document.fonts && document.fonts.ready
+    ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))])
+    : Promise.resolve();
+
+  fuenteLista.then(() => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      html.classList.add('is-loaded');
+      setTimeout(() => arranques.forEach((arrancar) => arrancar()), reducedMotion ? 0 : ESPERA_ESCENA_MS);
+    }));
+  });
 })();

@@ -57,6 +57,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="dark">
+    {{-- Marca temprana: con JS, la portada espera a la fuente y entra en secuencia
+         (ver login.js). Sin JS, todo se ve de inmediato como siempre. --}}
+    <script>document.documentElement.classList.add('js');</script>
     <title>Ingresar · EVALUA-TEC</title>
     <link rel="icon" href="{{ asset('assets/img/favicon.svg') }}" type="image/svg+xml">
     <link rel="preload" href="{{ asset('assets/fonts/archivo-variable.woff2') }}" as="font" type="font/woff2" crossorigin>
@@ -68,25 +71,30 @@
 </head>
 <body>
 
-{{-- ============ Paisaje nocturno: cielo, luna, estrellas, montañas y neblina ============ --}}
+{{-- ============ Paisaje nocturno ============
+     Por capas, de atrás hacia adelante: cielo → estrellas → luna → montañas → neblina → grano.
+     Lo que se mueve (estrellas y neblina) es HTML: la GPU lo compone sin redibujar.
+     Las montañas son un SVG estático: si algo se animara DENTRO del SVG, el navegador
+     tendría que redibujar todo el paisaje (y difuminar de nuevo el vidrio) en cada cuadro. --}}
 <div class="landscape" aria-hidden="true">
-    <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+    <div class="sky"></div>
+
+    <div class="stars">
+        @foreach ($estrellas as $e)
+            @if ($e['brillante'])
+                <span class="star is-bright" style="left: {{ $e['x'] / 16 }}%; top: {{ $e['y'] / 9 }}%; --t: {{ $e['t'] + 1 }}s; --d: {{ $e['d'] }}s">
+                    <svg viewBox="-7 -7 14 14"><path d="M0 -7 L1.3 -1.3 L7 0 L1.3 1.3 L0 7 L-1.3 1.3 L-7 0 L-1.3 -1.3 Z"/><circle r="1.8"/></svg>
+                </span>
+            @else
+                <span class="star" style="left: {{ $e['x'] / 16 }}%; top: {{ $e['y'] / 9 }}%; --s: {{ $e['r'] * 2 }}px; --t: {{ $e['t'] }}s; --d: {{ $e['d'] }}s"></span>
+            @endif
+        @endforeach
+    </div>
+
+    <div class="moon"></div>
+
+    <svg class="mountains" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
         <defs>
-            <linearGradient id="ls-cielo" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="#090822"/>
-                <stop offset="0.45" stop-color="#17133e"/>
-                <stop offset="0.62" stop-color="#2f2867"/>
-                <stop offset="1" stop-color="#2f2867"/>
-            </linearGradient>
-            <radialGradient id="ls-horizonte" cx="0.7" cy="0.55" r="0.5">
-                <stop offset="0" stop-color="#8a6dff" stop-opacity="0.45"/>
-                <stop offset="0.5" stop-color="#4d6bff" stop-opacity="0.14"/>
-                <stop offset="1" stop-color="#4d6bff" stop-opacity="0"/>
-            </radialGradient>
-            <radialGradient id="ls-luna-halo">
-                <stop offset="0" stop-color="#e9e3ff" stop-opacity="0.45"/>
-                <stop offset="1" stop-color="#e9e3ff" stop-opacity="0"/>
-            </radialGradient>
             <linearGradient id="ls-niebla" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0" stop-color="#cfc4ff" stop-opacity="0"/>
                 <stop offset="0.5" stop-color="#cfc4ff" stop-opacity="0.16"/>
@@ -100,32 +108,19 @@
             @endforeach
         </defs>
 
-        <rect width="1600" height="900" fill="url(#ls-cielo)"/>
-        <rect width="1600" height="900" fill="url(#ls-horizonte)"/>
-
-        @foreach ($estrellas as $e)
-            @if ($e['brillante'])
-                <g class="star is-bright" style="--t: {{ $e['t'] + 1 }}s; --d: {{ $e['d'] }}s">
-                    <path d="M{{ $e['x'] }} {{ $e['y'] - 7 }} L{{ $e['x'] + 1.3 }} {{ $e['y'] - 1.3 }} L{{ $e['x'] + 7 }} {{ $e['y'] }} L{{ $e['x'] + 1.3 }} {{ $e['y'] + 1.3 }} L{{ $e['x'] }} {{ $e['y'] + 7 }} L{{ $e['x'] - 1.3 }} {{ $e['y'] + 1.3 }} L{{ $e['x'] - 7 }} {{ $e['y'] }} L{{ $e['x'] - 1.3 }} {{ $e['y'] - 1.3 }} Z" fill="#efeaff"/>
-                    <circle cx="{{ $e['x'] }}" cy="{{ $e['y'] }}" r="1.8" fill="#ffffff"/>
-                </g>
-            @else
-                <circle class="star" cx="{{ $e['x'] }}" cy="{{ $e['y'] }}" r="{{ $e['r'] }}" fill="#e6e0ff"
-                        style="--t: {{ $e['t'] }}s; --d: {{ $e['d'] }}s"/>
-            @endif
-        @endforeach
-
-        <circle cx="1230" cy="200" r="110" fill="url(#ls-luna-halo)"/>
-        <circle cx="1230" cy="200" r="30" fill="#ece7ff" opacity="0.9"/>
-
         @foreach ($capas as $i => $capa)
             <path d="{{ $cresta($capa['base'], $capa['alto'], $capa['semilla']) }}" fill="url(#ls-capa{{ $i }})"/>
             @if ($i < 3)
-                {{-- Neblina que se asienta en el valle detrás de la siguiente cresta. --}}
-                <rect class="fog f{{ $i + 1 }}" x="-100" y="{{ $capa['base'] - 10 }}" width="1800" height="150" fill="url(#ls-niebla)"/>
+                {{-- Neblina quieta que se asienta en el valle detrás de la siguiente cresta. --}}
+                <rect x="-100" y="{{ $capa['base'] - 10 }}" width="1800" height="150" fill="url(#ls-niebla)"/>
             @endif
         @endforeach
     </svg>
+
+    {{-- Neblina que se desplaza despacio por delante de las montañas. --}}
+    <div class="mist m1"></div>
+    <div class="mist m2"></div>
+
     <div class="landscape-grain"></div>
 </div>
 
