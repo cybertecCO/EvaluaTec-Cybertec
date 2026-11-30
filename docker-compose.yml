@@ -1,0 +1,52 @@
+# Vista previa local de EVALUA-TEC.
+#   docker compose up -d --build   -> http://localhost:8080
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: evalua_tec
+      MYSQL_USER: evalua
+      MYSQL_PASSWORD: evalua_local
+      MYSQL_ROOT_PASSWORD: root_local
+      TZ: America/Bogota
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot_local"]
+      interval: 5s
+      retries: 20
+
+  app:
+    build: .
+    image: evaluatec:local
+    restart: unless-stopped
+    env_file: .env.docker
+    environment:
+      PREPARAR_APP: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    volumes:
+      - storage_app:/var/www/html/storage/app
+      # Diseño en vivo: cambios en vistas y estilos se ven al recargar, sin reconstruir.
+      - ./resources/views:/var/www/html/resources/views
+      - ./public/assets:/var/www/html/public/assets
+
+  # Procesa la cola 'database' (generación de diplomas y correos), lo que en
+  # Plesk hace el cron de schedule:run.
+  queue:
+    image: evaluatec:local
+    restart: unless-stopped
+    env_file: .env.docker
+    depends_on:
+      - app
+    command: ["php", "artisan", "queue:work", "--tries=3", "--sleep=3"]
+    volumes:
+      - storage_app:/var/www/html/storage/app
+
+volumes:
+  db_data:
+  storage_app:

@@ -1,0 +1,27 @@
+[2026-10-06 09:03:18] production.ERROR: fpassthru(): Argument #1 ($stream) must be of type resource, null given {"userId":1,"exception":"[object] (TypeError(code: 0): fpassthru(): Argument #1 ($stream) must be of type resource, null given at /var/www/vhosts/cybertec.com.co/evaluatec.cybertec.com.co/vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemAdapter.php:343)
+[stacktrace]
+#0 /var/www/vhosts/cybertec.com.co/evaluatec.cybertec.com.co/vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemAdapter.php(343): fpassthru()
+#1 /var/www/vhosts/cybertec.com.co/evaluatec.cybertec.com.co/vendor/symfony/http-foundation/StreamedResponse.php(125): Illuminate\\Filesystem\\FilesystemAdapter->{closure:Illuminate\\Filesystem\\FilesystemAdapter::response():341}()
+#2 /var/www/vhosts/cybertec.com.co/evaluatec.cybertec.com.co/vendor/symfony/http-foundation/Response.php(403): Symfony\\Component\\HttpFoundation\\StreamedResponse->sendContent()
+#3 /var/www/vhosts/cybertec.com.co/evaluatec.cybertec.com.co/vendor/laravel/framework/src/Illuminate/Foundation/Application.php(1220): Symfony\\Component\\HttpFoundation\\Response->send()
+#4 /var/www/vhosts/cybertec.com.co/evaluatec.cybertec.com.co/public/index.php(20): Illuminate\\Foundation\\Application->handleRequest()
+#5 {main}
+"} 
+[2026-10-06 09:03:20] production.ERROR: fpassthru(): Argument #1 ($stream) must be of type resource, null given {"userId":1,"exception":"[object] (TypeError(code: 0): fpassthru(): Argument #1 ($stream) must be of type resource, null given at /var/www/vhosts/cybertec.com.co/evaluatec.cybertec.com.co/vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemAdapter.php:343)
+[stacktrace]
+#0 /var/www/vhosts/cybertec.com.co/evaluatec.cybertec.com.co/vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemAdapter.php(343): fpassthru()
+#1 /var/www/vhosts/cybertec.com.co/evaluatec.cybertec.com.co/vendor/symfony/http-foundation/StreamedResponse.php(125): Illuminate\\Filesystem\\FilesystemAdapter->{closure:Illuminate\\Filesystem\\FilesystemAdapter::response():341}()
+#2 /var/www/vhosts/cybertec.com.co/evaluatec.cybertec.com.co/vendor/symfony/http-foundation/Response.php(403): Symfony\\Component\\HttpFoundation\\StreamedResponse->sendContent()
+#3 /var/www/vhosts/cybertec.com.co/evaluatec.cybertec.com.co/vendor/laravel/framework/src/Illuminate/Foundation/Application.php(1220): Symfony\\Component\\HttpFoundation\\Response->send()
+#4 /var/www/vhosts/cybertec.com.co/evaluatec.cybertec.com.co/public/index.php(20): Illuminate\\Foundation\\Application->handleRequest()
+#5 {main}
+"} 
+[2026-10-06 09:03:21] production.ERROR: fpassthru(): Argument #1 ($stream) must be of type resource, null given {"userId":1,"exception":"[object] (TypeError(code: 0): fpassthru(): Argument #1 ($stream) must be of type resource, null given at /var/www/vhosts/cybertec.com.co/evaluatec.cybertec.com.co/vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemAdapter.php:343)
+[stacktrace]
+#0 /var/www/vhosts/cybertec.com.co/evaluatec.cybertec.com.co/vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemAdapter.php(343): fpassthru()
+#1 /var/www/vhosts/cybertec.com.co/evaluatec.cybertec.com.co/vendor/symfony/http-foundation/StreamedResponse.php(125): Illuminate\\Filesystem\\FilesystemAdapter->{closure:Illuminate\\Filesystem\\FilesystemAdapter::response():341}()
+#2 /var/www/vhosts/cybertec.com.co/evaluatec.cybertec.com.co/vendor/symfony/http-foundation/Response.php(403): Symfony\\Component\\HttpFoundation\\StreamedResponse->sendContent()
+#3 /var/www/vhosts/cybertec.com.co/evaluatec.cybertec.com.co/vendor/laravel/framework/src/Illuminate/Foundation/Application.php(1220): Symfony\\Component\\HttpFoundation\\Response->send()
+#4 /var/www/vhosts/cybertec.com.co/evaluatec.cybertec.com.co/public/index.php(20): Illuminate\\Foundation\\Application->handleRequest()
+#5 {main}
+"} 
