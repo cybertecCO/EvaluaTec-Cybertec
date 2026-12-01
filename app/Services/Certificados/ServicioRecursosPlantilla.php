@@ -8,10 +8,9 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Prepara lo que se sube para una plantilla de diploma:
- *  - la imagen de fondo, optimizada para que el PDF salga nítido sin pesar de
- *    más (se envía adjunta en cada correo de aprobación);
- *  - la tipografía del diploma (.ttf), comprobando que Dompdf la pueda usar.
+ * Prepara la imagen de fondo de una plantilla de diploma: optimizada para que
+ * el PDF salga nítido sin pesar de más (se envía adjunta en cada correo de
+ * aprobación), y con sus dimensiones, que definen la forma de la hoja.
  */
 class ServicioRecursosPlantilla
 {
@@ -23,19 +22,45 @@ class ServicioRecursosPlantilla
 
     private const CALIDAD_JPEG = 88;
 
-    /** Guarda el fondo optimizado en el disco public y devuelve su ruta. */
-    public function guardarFondo(UploadedFile $archivo): string
+    /**
+     * Guarda el fondo optimizado en el disco public.
+     *
+     * @return array{ruta: string, dimensiones: array{0: int, 1: int}}
+     */
+    public function guardarFondo(UploadedFile $archivo): array
     {
+        $jpeg = $this->fondoOptimizado($archivo);
         $ruta = 'fondos-plantillas-diploma/'.Str::uuid().'.jpg';
-        Storage::disk('public')->put($ruta, $this->fondoOptimizado($archivo));
+        Storage::disk('public')->put($ruta, $jpeg);
 
-        return $ruta;
+        return ['ruta' => $ruta, 'dimensiones' => $this->dimensionesDe($jpeg)];
     }
 
-    /** Data URI del fondo optimizado (vista previa con una imagen aún sin guardar). */
-    public function fondoComoDataUri(UploadedFile $archivo): string
+    /**
+     * Fondo optimizado como data URI (vista previa con una imagen aún sin guardar).
+     *
+     * @return array{data_uri: string, dimensiones: array{0: int, 1: int}}
+     */
+    public function fondoParaVistaPrevia(UploadedFile $archivo): array
     {
-        return 'data:image/jpeg;base64,'.base64_encode($this->fondoOptimizado($archivo));
+        $jpeg = $this->fondoOptimizado($archivo);
+
+        return ['data_uri' => 'data:image/jpeg;base64,'.base64_encode($jpeg), 'dimensiones' => $this->dimensionesDe($jpeg)];
+    }
+
+    /** Dimensiones de la hoja para la imagen de una plantilla ya guardada. */
+    public function dimensionesDeArchivo(string $rutaPublica): array
+    {
+        $info = @getimagesize(Storage::disk('public')->path($rutaPublica));
+
+        return ServicioRenderizadorPlantilla::dimensionesParaImagen((int) ($info[0] ?? 0), (int) ($info[1] ?? 0));
+    }
+
+    private function dimensionesDe(string $imagen): array
+    {
+        $info = @getimagesizefromstring($imagen);
+
+        return ServicioRenderizadorPlantilla::dimensionesParaImagen((int) ($info[0] ?? 0), (int) ($info[1] ?? 0));
     }
 
     /**
@@ -69,41 +94,5 @@ class ServicioRecursosPlantilla
         imagedestroy($lienzo);
 
         return $jpeg;
-    }
-
-    /**
-     * Guarda la fuente del diploma y devuelve su ruta en el disco public (el
-     * editor del panel la carga en el navegador para mostrar los campos con
-     * la tipografía real).
-     */
-    public function guardarFuente(UploadedFile $archivo): string
-    {
-        $this->validarFuente($archivo);
-
-        return $archivo->storeAs('fuentes-plantillas-diploma', Str::uuid().'.ttf', 'public');
-    }
-
-    /**
-     * Dompdf solo incrusta bien fuentes con contornos TrueType. Una .otf con
-     * contornos CFF (firma "OTTO") se vería mal o no se vería: se rechaza con
-     * una indicación clara.
-     */
-    public function validarFuente(UploadedFile $archivo): void
-    {
-        $extension = strtolower($archivo->getClientOriginalExtension());
-
-        if (! in_array($extension, ['ttf', 'otf'], true)) {
-            throw ValidationException::withMessages(['fuente' => 'La fuente debe ser un archivo .ttf (o .otf con contornos TrueType).']);
-        }
-
-        $firma = (string) file_get_contents($archivo->getRealPath(), false, null, 0, 4);
-
-        if ($firma === 'OTTO') {
-            throw ValidationException::withMessages(['fuente' => 'Esta fuente es OpenType CFF y el generador de PDF no la admite. Descárgala en formato .ttf (o conviértela) y súbela de nuevo.']);
-        }
-
-        if (! in_array($firma, ["\x00\x01\x00\x00", 'true'], true)) {
-            throw ValidationException::withMessages(['fuente' => 'El archivo no parece una fuente TrueType válida (.ttf).']);
-        }
     }
 }

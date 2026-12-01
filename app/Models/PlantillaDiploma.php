@@ -88,16 +88,23 @@ class PlantillaDiploma extends Model
         return $this->html_o_config['imagen_fondo_path'] ?? null;
     }
 
-    /** Archivo .ttf de la tipografía del diploma (disco public); null = fuente por defecto. */
-    public function fuentePath(): ?string
+    /**
+     * [ancho, alto] de la hoja en px: la forma de la imagen de fondo (ver
+     * ServicioRenderizadorPlantilla::dimensionesParaImagen). Las plantillas
+     * guardadas antes de esto usan carta según su orientación.
+     *
+     * @return array{0: int, 1: int}
+     */
+    public function dimensiones(): array
     {
-        return $this->html_o_config['fuente_path'] ?? null;
-    }
+        $ancho = (int) ($this->html_o_config['ancho'] ?? 0);
+        $alto = (int) ($this->html_o_config['alto'] ?? 0);
 
-    /** Nombre original del archivo de fuente subido, para mostrarlo en el formulario. */
-    public function fuenteNombre(): ?string
-    {
-        return $this->html_o_config['fuente_nombre'] ?? null;
+        if ($ancho > 0 && $alto > 0) {
+            return [$ancho, $alto];
+        }
+
+        return $this->orientacion() === 'portrait' ? [816, 1056] : [1056, 816];
     }
 
     /**

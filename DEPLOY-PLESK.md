@@ -64,7 +64,7 @@ Procedimiento concreto para desplegar EVALUA-TEC en un hosting compartido con Pl
 2. `composer install --no-dev --optimize-autoloader` (si hay Composer en servidor).
 3. `php artisan migrate --force`.
    - **Actualización "diplomas solo por correo"** (migración `2025_01_21_000001_diplomas_solo_por_correo`): al correrla se **borran los PDF de diplomas ya guardados** en `storage/app/private/` y los diplomas pasan a generarse al momento y enviarse por correo. Los códigos y la verificación (QR) siguen funcionando. Requiere la librería nueva `chillerlan/php-qrcode` (ya está en `composer.json`/`composer.lock`): correr `composer install` o subir el `vendor/` actualizado.
-   - La carpeta `storage/fonts/` debe existir y tener permisos de escritura: el generador de PDF guarda ahí los datos de la fuente que se sube en cada plantilla de diploma (la app la crea sola si tiene permisos sobre `storage/`).
+   - La carpeta `storage/fonts/` debe existir y tener permisos de escritura: el generador de PDF guarda ahí los datos de la tipografía de los diplomas (Open Sans, incluida en `public/assets/fonts/diploma/`; la app crea la carpeta sola si tiene permisos sobre `storage/`).
 4. `php artisan optimize:clear` seguido de `php artisan config:cache && php artisan route:cache && php artisan view:cache`.
 5. Confirmar que la tarea cron sigue apuntando a la ruta correcta si el despliegue cambió la carpeta del proyecto.
 

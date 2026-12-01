@@ -277,8 +277,6 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::get('plantillas-diploma/{plantilla}/fondo', [PlantillaDiplomaController::class, 'verFondo'])
             ->name('plantillas-diploma.fondo');
-        Route::get('plantillas-diploma/{plantilla}/fuente', [PlantillaDiplomaController::class, 'verFuente'])
-            ->name('plantillas-diploma.fuente');
 
         // Informes: cualquier administrador puede entrar, pero el propio
         // ServicioInformes restringe a un admin de empresa a la suya (ver

@@ -1,4 +1,7 @@
-@php($plantilla = $plantilla ?? null)
+@php
+    $plantilla = $plantilla ?? null;
+    [$anchoHoja, $altoHoja] = $plantilla?->dimensiones() ?? [1056, 816];
+@endphp
 
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
     <div>
@@ -30,14 +33,7 @@
             </p>
         </div>
     @endif
-    <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Orientación de la página</label>
-        <select name="orientacion" id="selector-orientacion" class="w-full rounded-md border-gray-300 focus:border-cybertec-blue focus:ring-cybertec-blue text-sm">
-            <option value="landscape" @selected(old('orientacion', $plantilla?->orientacion() ?? 'landscape') === 'landscape')>Horizontal</option>
-            <option value="portrait" @selected(old('orientacion', $plantilla?->orientacion()) === 'portrait')>Vertical</option>
-        </select>
-    </div>
-    <label class="flex items-center gap-2 text-sm mt-6">
+    <label class="flex items-center gap-2 text-sm">
         <input type="checkbox" name="activa" value="1" class="rounded border-gray-300"
             @checked(old('activa', $plantilla?->activa ?? true))>
         Activa
@@ -51,10 +47,10 @@
 <div class="mb-4">
     <label class="block text-sm font-medium text-gray-700 mb-1">Imagen de fondo</label>
     <p class="text-xs text-gray-500 mb-2">
-        Sube la imagen que servirá de fondo del diploma, luego haz clic en un marcador de la lista para colocarlo
-        sobre la imagen y arrástralo a su posición. Para que se vea <strong>nítido</strong>, usa una imagen grande con
-        proporción de hoja carta: <strong>3300×2550 px</strong> horizontal o <strong>2550×3300 px</strong> vertical.
-        Se optimiza sola al guardar (queda en calidad de impresión y pesa poco).
+        Sube el diseño del diploma <strong>sin</strong> los datos que cambian (nombre, programa, nota, fecha, código, QR);
+        la hoja toma la forma de la imagen, horizontal o vertical. Para que se vea <strong>nítido</strong>, súbela grande
+        (por ejemplo <strong>3300×2550 px</strong>): al guardar se optimiza sola, en calidad de impresión y con poco peso.
+        Luego agrega los datos desde <strong>Marcadores</strong> y arrástralos a su lugar.
     </p>
     <input type="file" name="imagen_fondo" id="input-imagen-fondo" accept=".jpg,.jpeg,.png,.webp"
         class="w-full text-sm border border-gray-300 rounded-md p-1.5 mb-1">
@@ -65,35 +61,11 @@
     @enderror
     @error('campos_json')<p class="text-xs text-red-600 mb-3">{{ $message }}</p>@enderror
 
-    {{-- Tipografía del diploma: UNA fuente (la misma del diseño), usada por todos los campos de texto. --}}
-    <div class="border border-gray-200 rounded-md p-3 mb-4">
-        <label class="block text-sm font-medium text-gray-700 mb-1" for="input-fuente">Tipografía del diploma</label>
-        <p class="text-xs text-gray-500 mb-2">
-            Sube el archivo de la fuente que usa tu diseño (<strong>.ttf</strong>) para que el nombre, el programa, la fecha, etc.
-            salgan con esa misma letra. Si no subes ninguna, se usa una fuente genérica.
-        </p>
-        @if ($plantilla?->fuentePath())
-            <p class="text-xs mb-2" id="fuente-actual">
-                Fuente actual: <strong>{{ $plantilla->fuenteNombre() ?? 'fuente personalizada' }}</strong>
-                <label class="inline-flex items-center gap-1 ml-3 text-gray-500">
-                    <input type="checkbox" name="quitar_fuente" value="1" id="quitar-fuente" class="rounded border-gray-300"> Quitarla
-                </label>
-            </p>
-        @endif
-        <input type="file" name="fuente" id="input-fuente" accept=".ttf,.otf"
-            class="w-full text-sm border border-gray-300 rounded-md p-1.5">
-        @error('fuente')
-            <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
-        @else
-            <p class="text-xs text-gray-400 mt-1">Archivo .ttf, máx. 5 MB. Si tu fuente es .otf, descárgala en versión .ttf.</p>
-        @enderror
-        <p id="fuente-muestra" class="mt-2 text-lg" style="color:#e9e6ff" hidden>Juan Pérez Gómez — Evaluación de Seguridad Informática 0123456789</p>
-    </div>
-
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div class="lg:col-span-2">
-            <div id="lienzo" class="relative w-full bg-gray-100 border border-gray-200 rounded-md overflow-hidden select-none" style="aspect-ratio: 1056 / 816;">
-                <img id="imagen-fondo-preview"
+            <div id="lienzo" class="relative w-full bg-gray-100 border border-gray-200 rounded-md overflow-hidden select-none"
+                 style="aspect-ratio: {{ $anchoHoja }} / {{ $altoHoja }};">
+                <img id="imagen-fondo-preview" alt=""
                     src="{{ $plantilla?->imagenFondoPath() ? route('admin.plantillas-diploma.fondo', $plantilla) : '' }}"
                     class="absolute inset-0 w-full h-full pointer-events-none" {{ $plantilla?->imagenFondoPath() ? '' : 'hidden' }}>
                 <p id="lienzo-vacio" class="absolute inset-0 flex items-center justify-center text-sm text-gray-400 text-center px-4" {{ $plantilla?->imagenFondoPath() ? 'hidden' : '' }}>
@@ -101,13 +73,16 @@
                 </p>
                 <div id="lienzo-campos" class="absolute inset-0"></div>
             </div>
+            <p class="text-xs text-gray-400 mt-1.5">Todos los textos usan la tipografía de los diplomas (Open Sans).</p>
         </div>
         <div>
-            <p class="text-xs font-medium text-gray-700 mb-1">Marcadores disponibles</p>
-            <div id="paleta-marcadores" class="flex flex-wrap gap-1.5 mb-4"></div>
+            <p class="text-xs font-semibold text-gray-700 mb-1">Marcadores</p>
+            <p class="text-xs text-gray-500 mb-2">Haz clic en uno para ponerlo en el diploma.</p>
+            <div id="paleta-marcadores" class="marcadores mb-5"></div>
 
-            <p class="text-xs font-medium text-gray-700 mb-1">Campos colocados</p>
+            <p class="text-xs font-semibold text-gray-700 mb-1">Campos colocados</p>
             <div id="lista-campos" class="space-y-2"></div>
+            <p id="lista-vacia" class="text-xs text-gray-400">Todavía no hay campos en el diploma.</p>
         </div>
     </div>
 
@@ -129,55 +104,70 @@
 </div>
 <p class="text-xs text-gray-400 mt-2">
     La vista previa abre un PDF de muestra en una pestaña nueva con datos ficticios (Juan Pérez Gómez), sin guardar cambios.
-    Usa la imagen y la fuente que acabas de elegir; si no elegiste nuevas, las ya guardadas de esta plantilla.
+    Usa la imagen que acabas de elegir; si no elegiste una nueva, la ya guardada de esta plantilla.
 </p>
+
+<style>
+    /* Marcadores: siempre visibles y legibles (no solo al pasar el mouse). */
+    .marcadores { display: flex; flex-wrap: wrap; gap: 6px; }
+    .marcador { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px;
+        border: 1px solid rgba(165, 133, 255, .45); background: rgba(124, 77, 255, .14); color: #e4dcff;
+        font-size: 12px; font-weight: 600; line-height: 1.2; cursor: pointer; transition: background .15s, border-color .15s; }
+    .marcador:hover { background: rgba(124, 77, 255, .3); border-color: #a585ff; color: #fff; }
+    .marcador svg { width: 13px; height: 13px; flex: none; }
+    .marcador.is-colocado { border-color: rgba(74, 222, 128, .35); background: rgba(74, 222, 128, .1); color: #86efac; cursor: default; }
+</style>
 
 <script>
     (function () {
         const TOKENS = @json(\App\Models\PlantillaDiploma::TOKENS);
         const TOKEN_QR = @json(\App\Models\PlantillaDiploma::TOKEN_QR);
-        const URL_FUENTE = @json($plantilla?->fuentePath() ? route('admin.plantillas-diploma.fuente', $plantilla) : null);
-        const FAMILIA_EDITOR = 'FuenteDiplomaEditor';
-        let familia = "'DejaVu Sans', Verdana, sans-serif";
-        // Con la fuente del diploma se usa UN solo archivo: el PDF no inventa
-        // una negrita, así que el editor tampoco (font-synthesis: none).
-        let fuentePropia = false;
+        const LADO_LARGO = {{ \App\Services\Certificados\ServicioRenderizadorPlantilla::LADO_LARGO }};
+        // Tipografía única de los diplomas, cargada también aquí para que el
+        // editor muestre los campos igual que el PDF.
+        const FUENTES = {
+            normal: @json(asset('assets/fonts/diploma/OpenSans-Regular.ttf')),
+            bold: @json(asset('assets/fonts/diploma/OpenSans-Bold.ttf')),
+        };
+        const FAMILIA = "'FuenteDiplomaEditor', 'DejaVu Sans', sans-serif";
 
-        // Si esta página se recargó por un error de validación (por ejemplo
-        // porque faltaba la imagen), se retoman los campos que el usuario ya
-        // había colocado en ese intento (guardados en el input oculto por el
-        // propio navegador al volver atrás) en vez de reiniciar desde los de
-        // la plantilla guardada — si no, cada error de validación borraba en
-        // silencio todo lo que se había ubicado.
+        // Si esta página se recargó por un error de validación, se retoman los
+        // campos que ya se habían colocado (guardados en el input oculto) en vez
+        // de reiniciar desde los de la plantilla guardada.
         const campoJsonInputInicial = document.getElementById('campos_json').value;
         let campos = campoJsonInputInicial
             ? JSON.parse(campoJsonInputInicial)
             : @json($plantilla?->campos() ?? []);
 
+        // Forma de la hoja = forma de la imagen (ancho/alto en px de la hoja).
+        let hoja = { ancho: {{ $anchoHoja }}, alto: {{ $altoHoja }} };
+
         const lienzo = document.getElementById('lienzo');
         const lienzoCampos = document.getElementById('lienzo-campos');
         const listaCampos = document.getElementById('lista-campos');
+        const listaVacia = document.getElementById('lista-vacia');
         const paleta = document.getElementById('paleta-marcadores');
         const campoJsonInput = document.getElementById('campos_json');
-        const selectorOrientacion = document.getElementById('selector-orientacion');
         const inputImagen = document.getElementById('input-imagen-fondo');
         const imagenPreview = document.getElementById('imagen-fondo-preview');
         const lienzoVacio = document.getElementById('lienzo-vacio');
 
-        function actualizarAspectoLienzo() {
-            lienzo.style.aspectRatio = selectorOrientacion.value === 'portrait' ? '816 / 1056' : '1056 / 816';
+        function hojaDesdeImagen(w, h) {
+            if (! w || ! h) return;
+            hoja = w >= h
+                ? { ancho: LADO_LARGO, alto: Math.round(LADO_LARGO * h / w) }
+                : { ancho: Math.round(LADO_LARGO * w / h), alto: LADO_LARGO };
+            lienzo.style.aspectRatio = `${hoja.ancho} / ${hoja.alto}`;
         }
 
         function guardarJson() {
             campoJsonInput.value = JSON.stringify(campos);
         }
 
-        // El PDF se maqueta sobre una hoja de 1056 px de ancho (816 en vertical):
-        // los tamaños se escalan al ancho real del lienzo para que lo que se ve
-        // aquí sea lo que sale en el diploma.
+        // Los tamaños se guardan en px de la hoja; aquí se escalan al ancho real
+        // del lienzo para que lo que se ve sea lo que sale en el diploma.
         function escala() {
-            const anchoPagina = selectorOrientacion.value === 'portrait' ? 816 : 1056;
-            return (lienzo.getBoundingClientRect().width || anchoPagina) / anchoPagina;
+            return (lienzo.getBoundingClientRect().width || hoja.ancho) / hoja.ancho;
         }
 
         function estiloCampo(campo) {
@@ -190,22 +180,25 @@
             }
             return `position:absolute; top:${campo.top}%; left:${campo.left}%; transform:translate(-50%,-50%);`
                 + `font-size:${campo.tamano * k}px; color:${campo.color}; font-weight:${campo.negrita ? 'bold' : 'normal'};`
-                + `font-family:${familia}; ${fuentePropia ? 'font-synthesis:none;' : ''} text-align:${campo.alineacion}; width:90%; cursor:move; white-space:nowrap;`;
+                + `font-family:${FAMILIA}; text-align:${campo.alineacion}; width:90%; cursor:move; white-space:nowrap;`;
         }
+
+        const ICONO_MAS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+        const ICONO_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4 4 10-10"/></svg>';
 
         function renderizarPaleta() {
             const tokensColocados = campos.map((c) => c.token);
             paleta.innerHTML = '';
 
             Object.entries(TOKENS).forEach(([token, etiqueta]) => {
+                const colocado = tokensColocados.includes(token);
                 const boton = document.createElement('button');
                 boton.type = 'button';
-                boton.textContent = etiqueta;
-                boton.disabled = tokensColocados.includes(token);
-                boton.className = 'text-xs px-2 py-1 rounded-md border '
-                    + (boton.disabled
-                        ? 'border-gray-200 text-gray-300 cursor-not-allowed'
-                        : 'border-cybertec-blue text-cybertec-blue hover:bg-cybertec-blue hover:text-white');
+                boton.className = 'marcador' + (colocado ? ' is-colocado' : '');
+                boton.innerHTML = (colocado ? ICONO_OK : ICONO_MAS) + '<span></span>';
+                boton.querySelector('span').textContent = etiqueta;
+                boton.title = colocado ? 'Ya está en el diploma' : 'Agregar al diploma';
+                boton.disabled = colocado;
                 boton.addEventListener('click', () => agregarCampo(token));
                 paleta.appendChild(boton);
             });
@@ -214,7 +207,8 @@
         function agregarCampo(token) {
             campos.push(token === TOKEN_QR
                 ? { token, top: 80, left: 80, tamano: 90, color: '#000000', negrita: false, alineacion: 'center' }
-                : { token, top: 50, left: 50, tamano: 24, color: '#181D5E', negrita: false, alineacion: 'center' });
+                // Cada texto nuevo cae más abajo que el anterior para no quedar encimados.
+                : { token, top: 20 + (campos.filter((c) => c.token !== TOKEN_QR).length * 9) % 70, left: 50, tamano: 24, color: '#181D5E', negrita: false, alineacion: 'center' });
             renderizarTodo();
         }
 
@@ -238,6 +232,7 @@
 
         function renderizarLista() {
             listaCampos.innerHTML = '';
+            listaVacia.hidden = campos.length > 0;
 
             campos.forEach((campo, indice) => {
                 const fila = document.createElement('div');
@@ -254,7 +249,7 @@
                                <span class="text-gray-400 w-full">Cada diploma lleva su propio QR, que abre su página de verificación.</span>`
                             : `<label>Tamaño <input type="number" data-campo="tamano" min="8" max="96" value="${campo.tamano}" class="w-14 rounded border-gray-300 text-xs"></label>
                                <label>Color <input type="color" data-campo="color" value="${campo.color}" class="align-middle"></label>
-                               <label title="${fuentePropia ? 'Con la fuente del diploma el texto sale tal cual es esa fuente' : ''}" ${fuentePropia ? 'style="opacity:.45"' : ''}><input type="checkbox" data-campo="negrita" ${campo.negrita ? 'checked' : ''} ${fuentePropia ? 'disabled' : ''}> Negrita</label>
+                               <label><input type="checkbox" data-campo="negrita" ${campo.negrita ? 'checked' : ''}> Negrita</label>
                                <select data-campo="alineacion" class="rounded border-gray-300 text-xs">
                                    <option value="left" ${campo.alineacion === 'left' ? 'selected' : ''}>Izquierda</option>
                                    <option value="center" ${campo.alineacion === 'center' ? 'selected' : ''}>Centro</option>
@@ -330,55 +325,22 @@
             lienzoVacio.hidden = true;
         });
 
-        selectorOrientacion.addEventListener('change', () => { actualizarAspectoLienzo(); renderizarLienzo(); });
+        // Al cargar la imagen (la guardada o una nueva), la hoja toma su forma.
+        imagenPreview.addEventListener('load', () => {
+            hojaDesdeImagen(imagenPreview.naturalWidth, imagenPreview.naturalHeight);
+            renderizarLienzo();
+        });
         window.addEventListener('resize', renderizarLienzo);
 
-        // ---- Tipografía: se carga en el navegador para ver los campos con ella ----
-        const inputFuente = document.getElementById('input-fuente');
-        const muestraFuente = document.getElementById('fuente-muestra');
-        const quitarFuente = document.getElementById('quitar-fuente');
-        let fuenteGuardada = null;
-
-        async function usarFuente(origen) {
-            try {
-                const cara = new FontFace(FAMILIA_EDITOR + Date.now(), origen);
-                await cara.load();
-                document.fonts.add(cara);
-                familia = `'${cara.family}', 'DejaVu Sans', sans-serif`;
-                fuentePropia = true;
-                muestraFuente.style.fontFamily = familia;
-                muestraFuente.hidden = false;
-                renderizarLienzo();
-                renderizarLista();
-                return cara.family;
-            } catch (e) {
-                muestraFuente.hidden = true;
-                return null;
-            }
-        }
-
-        function usarGenerica() {
-            familia = "'DejaVu Sans', Verdana, sans-serif";
-            fuentePropia = false;
-            muestraFuente.hidden = true;
-            renderizarLienzo();
-            renderizarLista();
-        }
-
-        inputFuente.addEventListener('change', async () => {
-            const archivo = inputFuente.files[0];
-            if (! archivo) { fuenteGuardada ? usarFuente(`url(${URL_FUENTE})`) : usarGenerica(); return; }
-            if (quitarFuente) quitarFuente.checked = false;
-            usarFuente(await archivo.arrayBuffer());
-        });
-        quitarFuente?.addEventListener('change', () => {
-            if (quitarFuente.checked) { inputFuente.value = ''; usarGenerica(); } else if (URL_FUENTE) { usarFuente(`url(${URL_FUENTE})`); }
+        Object.entries(FUENTES).forEach(([peso, url]) => {
+            const cara = new FontFace('FuenteDiplomaEditor', `url(${url})`, { weight: peso });
+            cara.load().then((f) => { document.fonts.add(f); renderizarLienzo(); }).catch(() => {});
         });
 
-        actualizarAspectoLienzo();
         renderizarTodo();
-        if (URL_FUENTE) usarFuente(`url(${URL_FUENTE})`).then((f) => { fuenteGuardada = f; });
-        // El lienzo cambia de tamaño cuando carga la imagen: reajustar la escala.
-        imagenPreview.addEventListener('load', renderizarLienzo);
+        if (imagenPreview.complete && imagenPreview.naturalWidth) {
+            hojaDesdeImagen(imagenPreview.naturalWidth, imagenPreview.naturalHeight);
+            renderizarLienzo();
+        }
     })();
 </script>

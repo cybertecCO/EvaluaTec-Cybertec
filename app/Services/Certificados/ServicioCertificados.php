@@ -90,7 +90,13 @@ class ServicioCertificados
             $certificado->update(['plantilla_id_usada' => $plantilla->id]);
         }
 
-        return Pdf::loadHTML($html)->setPaper('letter', $plantilla->orientacion())->output();
+        // Plantilla de imagen: hoja a la medida exacta de la imagen (ya con su
+        // ancho y alto; por eso 'portrait', que no los intercambia).
+        $pdf = $plantilla->esImagen()
+            ? Pdf::loadHTML($html)->setPaper(ServicioRenderizadorPlantilla::papel($plantilla->dimensiones()), 'portrait')
+            : Pdf::loadHTML($html)->setPaper('letter', $plantilla->orientacion());
+
+        return $pdf->output();
     }
 
     /** Nombre de archivo del adjunto: "diploma-juan-perez-EVT-XXXX.pdf". */

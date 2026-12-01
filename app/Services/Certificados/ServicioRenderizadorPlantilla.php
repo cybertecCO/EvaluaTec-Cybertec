@@ -3,6 +3,8 @@
 namespace App\Services\Certificados;
 
 use App\Models\PlantillaDiploma;
+use chillerlan\QRCode\Common\EccLevel;
+use chillerlan\QRCode\Data\QRMatrix;
 use chillerlan\QRCode\Output\QROutputInterface;
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
@@ -18,14 +20,38 @@ use Illuminate\Support\Facades\Storage;
  */
 class ServicioRenderizadorPlantilla
 {
-    // Letter @ 96dpi: el lienzo se maqueta en estos px; la imagen de fondo se
-    // incrusta con su resolución original (idealmente ~3300×2550, calidad de
-    // impresión), así que el PDF sale nítido aunque el lienzo "mida" 1056px.
-    public const ANCHO_LANDSCAPE = 1056;
-    public const ALTO_LANDSCAPE = 816;
+    /**
+     * Lado largo de la hoja en px (a 96 ppp = 11 in, como una carta). El lado
+     * corto sale de la proporción de la imagen de fondo: la hoja toma la forma
+     * de lo que se sube, sin estirarlo. La imagen se incrusta con su
+     * resolución original, así que el PDF sale nítido.
+     */
+    public const LADO_LARGO = 1056;
 
-    /** Nombre interno con el que Dompdf registra la fuente subida de la plantilla. */
-    private const FAMILIA_PLANTILLA = 'FuentePlantilla';
+    /** Tipografía única de todos los diplomas (Open Sans, licencia OFL). */
+    private const FAMILIA = 'FuenteDiploma';
+    private const FUENTES = [
+        'normal' => 'assets/fonts/diploma/OpenSans-Regular.ttf',
+        'bold' => 'assets/fonts/diploma/OpenSans-Bold.ttf',
+    ];
+
+    /** [ancho, alto] de la hoja para una imagen de esas dimensiones. */
+    public static function dimensionesParaImagen(int $anchoImagen, int $altoImagen): array
+    {
+        if ($anchoImagen <= 0 || $altoImagen <= 0) {
+            return [self::LADO_LARGO, 816];
+        }
+
+        return $anchoImagen >= $altoImagen
+            ? [self::LADO_LARGO, (int) round(self::LADO_LARGO * $altoImagen / $anchoImagen)]
+            : [(int) round(self::LADO_LARGO * $anchoImagen / $altoImagen), self::LADO_LARGO];
+    }
+
+    /** Tamaño de papel para Dompdf (en puntos: 1 px a 96 ppp = 0,75 pt). */
+    public static function papel(array $dimensiones): array
+    {
+        return [0, 0, $dimensiones[0] * 0.75, $dimensiones[1] * 0.75];
+    }
 
     /**
      * @param  array<string, string>  $reemplazos
@@ -34,14 +60,12 @@ class ServicioRenderizadorPlantilla
     {
         if ($plantilla->esImagen()) {
             $rutaImagen = $plantilla->imagenFondoPath();
-            $rutaFuente = $plantilla->fuentePath();
 
             return $this->renderizarImagen(
                 $rutaImagen ? $this->imagenComoDataUri($rutaImagen) : null,
-                $plantilla->orientacion(),
+                $plantilla->dimensiones(),
                 $plantilla->campos(),
                 $reemplazos,
-                $rutaFuente ? Storage::disk('public')->path($rutaFuente) : null,
             );
         }
 
@@ -50,34 +74,27 @@ class ServicioRenderizadorPlantilla
 
     /**
      * Expuesto aparte (no solo vía renderizar()) para que la vista previa
-     * pueda usar una imagen o fuente recién subidas en el formulario
-     * —todavía sin guardar— pasando su data URI / ruta temporal.
+     * pueda usar una imagen recién subida en el formulario —todavía sin
+     * guardar— pasando directamente su data URI.
      *
+     * @param  array{0: int, 1: int}  $dimensiones  [ancho, alto] de la hoja en px
      * @param  array<int, array{token: string, top: float, left: float, tamano: int, color: string, negrita: bool, alineacion: string}>  $campos
      * @param  array<string, string>  $reemplazos
-     * @param  string|null  $rutaFuente  Ruta absoluta a un .ttf (la fuente del diploma); null = DejaVu Sans.
      */
-    public function renderizarImagen(?string $imagenDataUri, string $orientacion, array $campos, array $reemplazos, ?string $rutaFuente = null): string
+    public function renderizarImagen(?string $imagenDataUri, array $dimensiones, array $campos, array $reemplazos): string
     {
-        [$ancho, $alto] = $orientacion === 'portrait'
-            ? [self::ALTO_LANDSCAPE, self::ANCHO_LANDSCAPE]
-            : [self::ANCHO_LANDSCAPE, self::ALTO_LANDSCAPE];
+        [$ancho, $alto] = $dimensiones;
 
-        $familia = $rutaFuente && is_file($rutaFuente)
-            ? "'".self::FAMILIA_PLANTILLA."', 'DejaVu Sans', sans-serif"
-            : "'DejaVu Sans', sans-serif";
-
-        // La misma fuente se declara para normal y negrita: la plantilla usa
-        // UNA fuente (la del diploma). Sin la variante "bold" declarada, un
-        // campo en negrita haría que Dompdf cayera a otra fuente distinta.
+        $this->asegurarCarpetaFuentes();
         $fontFace = '';
-        if ($rutaFuente && is_file($rutaFuente)) {
-            $this->asegurarCarpetaFuentes();
-            $url = 'file://'.str_replace('\\', '/', $rutaFuente);
-            foreach (['normal', 'bold'] as $peso) {
-                $fontFace .= "@font-face { font-family: '".self::FAMILIA_PLANTILLA."'; font-style: normal; font-weight: {$peso}; src: url('{$url}') format('truetype'); }";
+        foreach (self::FUENTES as $peso => $archivo) {
+            $ruta = public_path($archivo);
+            if (is_file($ruta)) {
+                $url = 'file://'.str_replace('\\', '/', $ruta);
+                $fontFace .= "@font-face { font-family: '".self::FAMILIA."'; font-style: normal; font-weight: {$peso}; src: url('{$url}') format('truetype'); }";
             }
         }
+        $familia = "'".self::FAMILIA."', 'DejaVu Sans', sans-serif";
 
         $imagenHtml = $imagenDataUri
             ? '<img src="'.$imagenDataUri.'" style="position:absolute; top:0; left:0; width:'.$ancho.'px; height:'.$alto.'px;">'
@@ -111,9 +128,8 @@ class ServicioRenderizadorPlantilla
 
         // - meta charset: sin ella Dompdf lee el HTML como Latin-1 y las tildes
         //   de los datos salen como "P??rez".
-        // - @page { margin: 0; size: ...} es obligatorio: sin esto Dompdf
-        //   aplica sus márgenes por defecto (~1in) y el lienzo se desborda en
-        //   2-3 hojas en vez de una.
+        // - @page { margin: 0; size: ...}: sin esto Dompdf aplica sus márgenes
+        //   por defecto y el lienzo se desborda en 2-3 hojas en vez de una.
         return '<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">'
             .'<style>'.$fontFace.'@page { margin: 0; size: '.$ancho.'px '.$alto.'px; } body { margin: 0; padding: 0; }</style></head><body>'
             .'<div style="position:relative; width:'.$ancho.'px; height:'.$alto.'px; overflow:hidden;">'
@@ -139,18 +155,18 @@ class ServicioRenderizadorPlantilla
             'outputBase64' => true,
             'scale' => 12,
             'quietzoneSize' => 2,
-            'eccLevel' => \chillerlan\QRCode\Common\EccLevel::M,
+            'eccLevel' => EccLevel::M,
             'bgColor' => [255, 255, 255],
             'moduleValues' => [
                 // Módulos oscuros (datos y patrones) del color elegido; claros en blanco.
-                \chillerlan\QRCode\Data\QRMatrix::M_DATA_DARK => $rgb,
-                \chillerlan\QRCode\Data\QRMatrix::M_FINDER_DARK => $rgb,
-                \chillerlan\QRCode\Data\QRMatrix::M_FINDER_DOT => $rgb,
-                \chillerlan\QRCode\Data\QRMatrix::M_ALIGNMENT_DARK => $rgb,
-                \chillerlan\QRCode\Data\QRMatrix::M_TIMING_DARK => $rgb,
-                \chillerlan\QRCode\Data\QRMatrix::M_FORMAT_DARK => $rgb,
-                \chillerlan\QRCode\Data\QRMatrix::M_VERSION_DARK => $rgb,
-                \chillerlan\QRCode\Data\QRMatrix::M_DARKMODULE => $rgb,
+                QRMatrix::M_DATA_DARK => $rgb,
+                QRMatrix::M_FINDER_DARK => $rgb,
+                QRMatrix::M_FINDER_DOT => $rgb,
+                QRMatrix::M_ALIGNMENT_DARK => $rgb,
+                QRMatrix::M_TIMING_DARK => $rgb,
+                QRMatrix::M_FORMAT_DARK => $rgb,
+                QRMatrix::M_VERSION_DARK => $rgb,
+                QRMatrix::M_DARKMODULE => $rgb,
             ],
         ]);
 
