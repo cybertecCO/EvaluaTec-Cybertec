@@ -92,13 +92,99 @@
     </div>
     <div class="sm:col-span-2">
         <label class="block text-sm font-medium text-gray-700 mb-1">Miniatura (imagen alusiva al curso)</label>
-        @if ($capacitacion?->imagen_portada_path)
-            <img src="{{ route('capacitaciones.portada', $capacitacion) }}" alt="Miniatura actual"
-                 class="w-40 aspect-video object-cover rounded-md border border-gray-200 mb-2">
-        @endif
-        <input type="file" name="imagen_portada" accept=".jpg,.jpeg,.png,.webp"
-            class="w-full text-sm border border-gray-300 rounded-md p-1.5">
-        <p class="text-xs text-gray-400 mt-1">JPG, PNG o WEBP, máx. 5 MB. Se recorta y ajusta automáticamente a una miniatura 16:9.</p>
+        @php($urlPortadaActual = $capacitacion?->imagen_portada_path ? route('capacitaciones.portada', $capacitacion) : null)
+        <div class="flex flex-col sm:flex-row gap-4 sm:items-start">
+            {{-- Vista previa fiel a la miniatura final: 16:9, la imagen completa
+                 centrada y los bordes sobrantes en gris claro (igual que
+                 ServicioMiniaturas::generarMiniatura). --}}
+            <figure class="shrink-0 w-full sm:w-64">
+                <div id="portada-marco" class="relative aspect-video rounded-lg overflow-hidden border border-gray-200"
+                     style="background:{{ $urlPortadaActual ? '#f3f4f6' : 'transparent' }}">
+                    <img id="portada-preview" alt="Vista previa de la miniatura"
+                         src="{{ $urlPortadaActual }}" @if (! $urlPortadaActual) hidden @endif
+                         class="absolute inset-0 w-full h-full object-contain">
+                    {{-- [hidden] va en un contenedor sin display propio; con la
+                         clase flex en el mismo elemento no se ocultaría. --}}
+                    <div id="portada-vacia" @if ($urlPortadaActual) hidden @endif class="absolute inset-0">
+                      <div class="h-full flex flex-col items-center justify-center gap-1 text-xs text-gray-400 border-2 border-dashed border-gray-300 rounded-lg">
+                        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/></svg>
+                        Sin miniatura
+                      </div>
+                    </div>
+                </div>
+                <figcaption id="portada-estado" class="text-xs text-gray-400 mt-1.5">
+                    {{ $urlPortadaActual ? 'Miniatura actual' : 'Así se verá en la tarjeta del curso' }}
+                </figcaption>
+            </figure>
+
+            <div class="flex-1 min-w-0">
+                <input type="file" name="imagen_portada" id="portada-archivo" accept=".jpg,.jpeg,.png,.webp"
+                    class="w-full text-sm border border-gray-300 rounded-md p-1.5">
+                <p class="text-xs text-gray-400 mt-1">
+                    JPG, PNG o WEBP, máx. 5 MB. Se ajusta a formato 16:9; si la imagen tiene otra proporción, los bordes sobrantes quedan en gris claro.
+                </p>
+                <p id="portada-error" class="text-xs mt-1" style="color:#f87171" hidden></p>
+                <button type="button" id="portada-quitar" hidden class="text-xs text-gray-500 underline mt-2">
+                    Quitar la imagen elegida
+                </button>
+            </div>
+        </div>
+
+        <script>
+            (function () {
+                const entrada = document.getElementById('portada-archivo');
+                const imagen = document.getElementById('portada-preview');
+                const vacia = document.getElementById('portada-vacia');
+                const marco = document.getElementById('portada-marco');
+                const estado = document.getElementById('portada-estado');
+                const error = document.getElementById('portada-error');
+                const quitar = document.getElementById('portada-quitar');
+                const urlActual = @json($urlPortadaActual);
+                const MAX_BYTES = 5 * 1024 * 1024;
+                const TIPOS = ['image/jpeg', 'image/png', 'image/webp'];
+                let urlTemporal = null;
+
+                function mostrar(url, texto) {
+                    if (urlTemporal && urlTemporal !== url) { URL.revokeObjectURL(urlTemporal); urlTemporal = null; }
+                    imagen.hidden = ! url;
+                    vacia.hidden = !! url;
+                    // Gris claro solo con imagen: es el relleno real de la miniatura.
+                    marco.style.background = url ? '#f3f4f6' : 'transparent';
+                    if (url) imagen.src = url; else imagen.removeAttribute('src');
+                    estado.textContent = texto;
+                }
+
+                function restaurar() {
+                    entrada.value = '';
+                    quitar.hidden = true;
+                    mostrar(urlActual, urlActual ? 'Miniatura actual' : 'Así se verá en la tarjeta del curso');
+                }
+
+                entrada.addEventListener('change', function () {
+                    const archivo = entrada.files[0];
+                    error.hidden = true;
+                    if (! archivo) { restaurar(); return; }
+
+                    let problema = null;
+                    if (! TIPOS.includes(archivo.type)) problema = 'Ese archivo no es una imagen JPG, PNG o WEBP.';
+                    else if (archivo.size > MAX_BYTES) problema = 'La imagen pesa ' + (archivo.size / 1048576).toFixed(1) + ' MB; el máximo es 5 MB.';
+
+                    if (problema) {
+                        error.textContent = problema;
+                        error.hidden = false;
+                        restaurar();
+                        return;
+                    }
+
+                    urlTemporal = URL.createObjectURL(archivo);
+                    const kb = archivo.size / 1024;
+                    mostrar(urlTemporal, 'Nueva miniatura · ' + (kb > 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.round(kb) + ' KB') + ' · se guarda al darle Guardar');
+                    quitar.hidden = false;
+                });
+
+                quitar.addEventListener('click', restaurar);
+            })();
+        </script>
     </div>
 </div>
 
