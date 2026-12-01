@@ -842,6 +842,14 @@ body { min-height: 100vh; background: transparent; overflow-x: clip; }
 .diploma-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 4px 4px; }
 .diploma-actions .btn { height: 42px; }
 .diploma-actions .btn-primary { grid-column: 1 / -1; }
+/* "Reenviármelo" va dentro de un formulario: el formulario ocupa la fila
+   completa y el botón se estira dentro de él (si no, se salía de su celda). */
+.diploma-actions .form-reenviar { grid-column: 1 / -1; display: flex; }
+.diploma-actions .form-reenviar .btn { width: 100%; }
+/* "Verificar": visible y legible, no con aspecto de desactivado. */
+.diploma-actions .btn-verificar { grid-column: 1 / -1; gap: 8px; color: var(--text); border-color: rgba(165, 133, 255, 0.32); background: rgba(124, 77, 255, 0.08); }
+.diploma-actions .btn-verificar:hover { color: #fff; border-color: var(--violet-glow); background: rgba(124, 77, 255, 0.18); }
+.diploma-actions .btn-verificar svg { width: 17px; height: 17px; color: #c4adff; }
 
 /* ---------- Adaptación de las páginas ---------- */
 

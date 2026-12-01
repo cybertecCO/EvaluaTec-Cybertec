@@ -1,0 +1,128 @@
+/* Verificación pública de diplomas (diplomas/verificar.blade.php).
+   Reutiliza el paisaje nocturno, la marca y los campos de login.css; aquí solo
+   la tarjeta y sus tres estados: válido (verde), no encontrado (rojo) e inicio.
+   Movimiento solo con transform/opacity/stroke y respetando reduced-motion. */
+
+.verif-card {
+  position: relative;
+  width: min(640px, 100%);
+  padding: clamp(22px, 4vw, 40px);
+  border: 1px solid var(--glass-line);
+  border-radius: 22px;
+  background: linear-gradient(160deg, rgba(40, 34, 92, 0.86), rgba(10, 9, 28, 0.94) 60%);
+  box-shadow: 0 50px 120px -40px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  animation: verif-in 900ms var(--ease-out) both;
+}
+/* Brillo de color arriba según el estado. */
+.verif-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 420px;
+  /* Más intenso arriba y desvanecido hacia abajo (sin bordes visibles). */
+  background: radial-gradient(ellipse 75% 100% at 50% 0%, var(--verif-tono, rgba(124, 77, 255, 0.28)), transparent 70%);
+  pointer-events: none;
+}
+.verif-valido { --verif-tono: rgba(34, 197, 94, 0.22); }
+.verif-no-encontrado { --verif-tono: rgba(244, 63, 94, 0.2); }
+.verif-card > * { position: relative; }
+
+@keyframes verif-in { from { opacity: 0; transform: translate3d(0, 24px, 0) scale(0.98); } }
+
+/* ---------- Cabecera ---------- */
+.verif-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.verif-chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 6px 12px; border-radius: 999px;
+  border: 1px solid rgba(214, 205, 255, 0.2); background: rgba(255, 255, 255, 0.05);
+  font-size: 0.78rem; font-weight: 600; color: rgba(236, 233, 255, 0.8);
+}
+.verif-chip svg { width: 15px; height: 15px; color: var(--violet-glow); }
+
+/* ---------- Encabezado del resultado ---------- */
+.verif-hero { margin-top: clamp(22px, 4vh, 34px); text-align: center; }
+
+.verif-seal { width: 104px; height: 104px; margin: 0 auto; filter: drop-shadow(0 0 22px var(--sello-brillo, rgba(124, 77, 255, 0.55))); }
+.verif-seal svg { width: 100%; height: 100%; overflow: visible; }
+.seal-ring { fill: var(--sello-fondo, rgba(124, 77, 255, 0.12)); stroke: var(--sello, #a585ff); stroke-width: 6;
+  stroke-dasharray: 327; stroke-dashoffset: 327; transform: rotate(-90deg); transform-origin: 60px 60px;
+  animation: dibujar 900ms var(--ease-out) 250ms forwards; }
+.seal-check { fill: none; stroke: var(--sello, #a585ff); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 90; stroke-dashoffset: 90; animation: dibujar 600ms var(--ease-out) 950ms forwards; }
+.seal-qr { fill: none; stroke: var(--sello, #a585ff); stroke-width: 4; stroke-linejoin: round; opacity: 0; animation: aparecer 700ms ease 700ms forwards; }
+.verif-seal.is-ok { --sello: #4ade80; --sello-fondo: rgba(34, 197, 94, 0.14); --sello-brillo: rgba(34, 197, 94, 0.55); }
+.verif-seal.is-error { --sello: #fb7185; --sello-fondo: rgba(244, 63, 94, 0.13); --sello-brillo: rgba(244, 63, 94, 0.5); }
+
+@keyframes dibujar { to { stroke-dashoffset: 0; } }
+@keyframes aparecer { to { opacity: 1; } }
+
+.verif-kicker {
+  display: inline-block; margin-top: 16px; padding: 5px 13px; border-radius: 999px;
+  font-size: 0.74rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
+}
+.verif-kicker.is-ok { color: #86efac; background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(74, 222, 128, 0.35); }
+.verif-kicker.is-error { color: #fda4af; background: rgba(244, 63, 94, 0.12); border: 1px solid rgba(251, 113, 133, 0.35); }
+
+.verif-name { margin-top: 12px; font-size: clamp(1.7rem, 1.2rem + 2vw, 2.4rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; overflow-wrap: anywhere; }
+.verif-title { margin-top: 14px; font-size: clamp(1.45rem, 1.1rem + 1.4vw, 1.9rem); font-weight: 800; letter-spacing: -0.025em; }
+.verif-doc { margin-top: 4px; font-family: var(--font-mono); font-size: 0.86rem; color: rgba(226, 222, 255, 0.55); letter-spacing: 0.06em; }
+.verif-lead { max-width: 460px; margin: 12px auto 0; font-size: 0.94rem; line-height: 1.6; color: rgba(226, 222, 255, 0.7); }
+.verif-lead strong { color: #fff; }
+.verif-buscado { padding: 2px 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); color: #fff; }
+
+.verif-tips { max-width: 440px; margin: 16px auto 0; padding: 0; list-style: none; text-align: left; display: grid; gap: 8px; }
+.verif-tips li { position: relative; padding-left: 22px; font-size: 0.86rem; color: rgba(226, 222, 255, 0.72); }
+.verif-tips li::before { content: ""; position: absolute; left: 4px; top: 0.55em; width: 7px; height: 7px; border-radius: 50%; background: #fb7185; }
+
+/* ---------- Datos del diploma ---------- */
+.verif-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 26px 0 0; }
+.verif-dato {
+  display: flex; align-items: flex-start; gap: 12px; padding: 14px;
+  border: 1px solid rgba(214, 205, 255, 0.14); border-radius: 14px; background: rgba(255, 255, 255, 0.04);
+  animation: verif-in 700ms var(--ease-out) both;
+}
+.verif-dato:nth-child(1) { animation-delay: 900ms; }
+.verif-dato:nth-child(2) { animation-delay: 980ms; }
+.verif-dato:nth-child(3) { animation-delay: 1060ms; }
+.verif-dato:nth-child(4) { animation-delay: 1140ms; }
+.verif-dato:nth-child(5) { animation-delay: 1220ms; }
+.verif-dato:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.verif-dato-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; background: rgba(124, 77, 255, 0.16); color: #c4adff; }
+.verif-dato-icon svg { width: 18px; height: 18px; }
+.verif-dato dt { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(226, 222, 255, 0.5); }
+.verif-dato dd { margin: 3px 0 0; font-size: 0.95rem; font-weight: 650; color: #fff; overflow-wrap: anywhere; }
+
+.verif-codigo {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 10px; padding: 14px 16px; border-radius: 14px;
+  border: 1px dashed rgba(74, 222, 128, 0.4); background: rgba(34, 197, 94, 0.07);
+  font-size: 0.82rem; color: rgba(226, 222, 255, 0.65);
+}
+.verif-codigo strong { font-size: 1.05rem; letter-spacing: 0.08em; color: #86efac; }
+
+/* ---------- Buscar ---------- */
+.verif-form { margin-top: 26px; padding-top: 22px; border-top: 1px solid rgba(214, 205, 255, 0.12); }
+.verif-form .label { display: block; margin-bottom: 8px; }
+.verif-buscar { display: flex; gap: 10px; }
+.verif-buscar .input-icon { flex: 1; min-width: 0; }
+.verif-form .input { letter-spacing: 0.08em; text-transform: uppercase; }
+.verif-form .input::placeholder { text-transform: none; letter-spacing: 0.06em; }
+.verif-boton { height: 46px; padding: 0 22px; border-radius: 999px; flex: none; }
+.verif-ayuda { margin-top: 8px; font-size: 0.78rem; color: rgba(226, 222, 255, 0.5); }
+
+.verif-foot { display: flex; gap: 8px; align-items: flex-start; margin-top: 22px; font-size: 0.76rem; line-height: 1.5; color: rgba(226, 222, 255, 0.45); }
+.verif-foot svg { flex: none; width: 15px; height: 15px; margin-top: 1px; }
+
+@media (max-width: 560px) {
+  .verif-datos { grid-template-columns: minmax(0, 1fr); }
+  .verif-dato:last-child:nth-child(odd) { grid-column: auto; }
+  .verif-buscar { flex-direction: column; }
+  .verif-boton { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .verif-card, .verif-dato { animation: none; }
+  .seal-ring, .seal-check { animation: none; stroke-dashoffset: 0; }
+  .seal-qr { animation: none; opacity: 1; }
+}

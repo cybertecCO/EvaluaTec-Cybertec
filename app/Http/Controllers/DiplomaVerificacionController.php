@@ -37,7 +37,7 @@ class DiplomaVerificacionController extends Controller
     public function mostrar(string $token): View
     {
         $certificado = Certificado::where('token_publico', $token)
-            ->with(['intento.participante', 'intento.evaluacion', 'intento.resultado', 'intento.empresaEnMomento'])
+            ->with(['intento.participante', 'intento.evaluacion.capacitacion', 'intento.resultado', 'intento.empresaEnMomento'])
             ->firstOrFail();
 
         return view('diplomas.verificar', ['certificado' => $certificado, 'noEncontrado' => false, 'codigoBuscado' => null]);
@@ -46,7 +46,7 @@ class DiplomaVerificacionController extends Controller
     private function buscarPorCodigo(string $codigo): ?Certificado
     {
         return Certificado::where('codigo_unico', strtoupper($codigo))
-            ->with(['intento.participante', 'intento.evaluacion', 'intento.resultado', 'intento.empresaEnMomento'])
+            ->with(['intento.participante', 'intento.evaluacion.capacitacion', 'intento.resultado', 'intento.empresaEnMomento'])
             ->first();
     }
 }
