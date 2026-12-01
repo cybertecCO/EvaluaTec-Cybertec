@@ -50,7 +50,7 @@
         Sube el diseño del diploma <strong>sin</strong> los datos que cambian (nombre, programa, nota, fecha, código, QR);
         la hoja toma la forma de la imagen, horizontal o vertical. Para que se vea <strong>nítido</strong>, súbela grande
         (por ejemplo <strong>3300×2550 px</strong>): al guardar se optimiza sola, en calidad de impresión y con poco peso.
-        Luego agrega los datos desde <strong>Marcadores</strong> y arrástralos a su lugar.
+        Todos los datos ya vienen puestos: solo arrástralos a su lugar.
     </p>
     <input type="file" name="imagen_fondo" id="input-imagen-fondo" accept=".jpg,.jpeg,.png,.webp"
         class="w-full text-sm border border-gray-300 rounded-md p-1.5 mb-1">
@@ -76,13 +76,9 @@
             <p class="text-xs text-gray-400 mt-1.5">Todos los textos usan la tipografía de los diplomas (Open Sans).</p>
         </div>
         <div>
-            <p class="text-xs font-semibold text-gray-700 mb-1">Marcadores</p>
-            <p class="text-xs text-gray-500 mb-2">Haz clic en uno para ponerlo en el diploma.</p>
-            <div id="paleta-marcadores" class="marcadores mb-5"></div>
-
-            <p class="text-xs font-semibold text-gray-700 mb-1">Campos colocados</p>
+            <p class="text-xs font-semibold text-gray-700 mb-1">Datos del diploma</p>
+            <p class="text-xs text-gray-500 mb-2">Arrástralos sobre la imagen a su lugar. Desmarca <strong>Mostrar</strong> en los que no quieras que salgan.</p>
             <div id="lista-campos" class="space-y-2"></div>
-            <p id="lista-vacia" class="text-xs text-gray-400">Todavía no hay campos en el diploma.</p>
         </div>
     </div>
 
@@ -107,17 +103,6 @@
     Usa la imagen que acabas de elegir; si no elegiste una nueva, la ya guardada de esta plantilla.
 </p>
 
-<style>
-    /* Marcadores: siempre visibles y legibles (no solo al pasar el mouse). */
-    .marcadores { display: flex; flex-wrap: wrap; gap: 6px; }
-    .marcador { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px;
-        border: 1px solid rgba(165, 133, 255, .45); background: rgba(124, 77, 255, .14); color: #e4dcff;
-        font-size: 12px; font-weight: 600; line-height: 1.2; cursor: pointer; transition: background .15s, border-color .15s; }
-    .marcador:hover { background: rgba(124, 77, 255, .3); border-color: #a585ff; color: #fff; }
-    .marcador svg { width: 13px; height: 13px; flex: none; }
-    .marcador.is-colocado { border-color: rgba(74, 222, 128, .35); background: rgba(74, 222, 128, .1); color: #86efac; cursor: default; }
-</style>
-
 <script>
     (function () {
         const TOKENS = @json(\App\Models\PlantillaDiploma::TOKENS);
@@ -135,9 +120,38 @@
         // campos que ya se habían colocado (guardados en el input oculto) en vez
         // de reiniciar desde los de la plantilla guardada.
         const campoJsonInputInicial = document.getElementById('campos_json').value;
-        let campos = campoJsonInputInicial
+        const guardados = campoJsonInputInicial
             ? JSON.parse(campoJsonInputInicial)
             : @json($plantilla?->campos() ?? []);
+        const esNueva = {{ $plantilla ? 'false' : 'true' }};
+
+        // Posición inicial de cada dato (en % de la hoja) para que no queden
+        // encimados; el QR abajo a la derecha y el código arriba a la derecha.
+        const POSICIONES = {
+            nombre_participante: [40, 50, 34, true],
+            numero_documento: [46, 50, 16, false],
+            evaluacion_nombre: [53, 50, 22, false],
+            capacitacion_linea: [58, 50, 14, false],
+            empresa_nombre: [30, 50, 18, true],
+            porcentaje: [64, 50, 18, false],
+            fecha: [72, 50, 16, false],
+            codigo_unico: [8, 84, 14, true],
+            url_verificacion: [94, 50, 10, false],
+        };
+
+        // TODOS los datos están en la lista desde el principio. Los de una
+        // plantilla nueva se muestran; en una ya guardada se respeta lo que
+        // tenía (los que no usaba aparecen desmarcados).
+        let campos = Object.keys(TOKENS).map((token) => {
+            const existente = guardados.find((c) => c.token === token);
+            if (existente) return { ...existente, visible: true };
+            if (token === TOKEN_QR) {
+                return { token, top: 82, left: 84, tamano: 90, color: '#000000', negrita: false, alineacion: 'center', visible: esNueva };
+            }
+            // Claves sin llaves dobles: Blade las tomaría como código.
+            const [top, left, tamano, negrita] = POSICIONES[token.slice(2, -2)] || [50, 50, 18, false];
+            return { token, top, left, tamano, color: '#181D5E', negrita, alineacion: 'center', visible: esNueva };
+        });
 
         // Forma de la hoja = forma de la imagen (ancho/alto en px de la hoja).
         let hoja = { ancho: {{ $anchoHoja }}, alto: {{ $altoHoja }} };
@@ -145,8 +159,6 @@
         const lienzo = document.getElementById('lienzo');
         const lienzoCampos = document.getElementById('lienzo-campos');
         const listaCampos = document.getElementById('lista-campos');
-        const listaVacia = document.getElementById('lista-vacia');
-        const paleta = document.getElementById('paleta-marcadores');
         const campoJsonInput = document.getElementById('campos_json');
         const inputImagen = document.getElementById('input-imagen-fondo');
         const imagenPreview = document.getElementById('imagen-fondo-preview');
@@ -160,8 +172,9 @@
             lienzo.style.aspectRatio = `${hoja.ancho} / ${hoja.alto}`;
         }
 
+        // Solo se guardan los que se muestran (sin la marca interna "visible").
         function guardarJson() {
-            campoJsonInput.value = JSON.stringify(campos);
+            campoJsonInput.value = JSON.stringify(campos.filter((c) => c.visible).map(({ visible, ...c }) => c));
         }
 
         // Los tamaños se guardan en px de la hoja; aquí se escalan al ancho real
@@ -183,44 +196,11 @@
                 + `font-family:${FAMILIA}; text-align:${campo.alineacion}; width:90%; cursor:move; white-space:nowrap;`;
         }
 
-        const ICONO_MAS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
-        const ICONO_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4 4 10-10"/></svg>';
-
-        function renderizarPaleta() {
-            const tokensColocados = campos.map((c) => c.token);
-            paleta.innerHTML = '';
-
-            Object.entries(TOKENS).forEach(([token, etiqueta]) => {
-                const colocado = tokensColocados.includes(token);
-                const boton = document.createElement('button');
-                boton.type = 'button';
-                boton.className = 'marcador' + (colocado ? ' is-colocado' : '');
-                boton.innerHTML = (colocado ? ICONO_OK : ICONO_MAS) + '<span></span>';
-                boton.querySelector('span').textContent = etiqueta;
-                boton.title = colocado ? 'Ya está en el diploma' : 'Agregar al diploma';
-                boton.disabled = colocado;
-                boton.addEventListener('click', () => agregarCampo(token));
-                paleta.appendChild(boton);
-            });
-        }
-
-        function agregarCampo(token) {
-            campos.push(token === TOKEN_QR
-                ? { token, top: 80, left: 80, tamano: 90, color: '#000000', negrita: false, alineacion: 'center' }
-                // Cada texto nuevo cae más abajo que el anterior para no quedar encimados.
-                : { token, top: 20 + (campos.filter((c) => c.token !== TOKEN_QR).length * 9) % 70, left: 50, tamano: 24, color: '#181D5E', negrita: false, alineacion: 'center' });
-            renderizarTodo();
-        }
-
-        function quitarCampo(indice) {
-            campos.splice(indice, 1);
-            renderizarTodo();
-        }
-
         function renderizarLienzo() {
             lienzoCampos.innerHTML = '';
 
             campos.forEach((campo, indice) => {
+                if (! campo.visible) return;
                 const div = document.createElement('div');
                 div.textContent = campo.token === TOKEN_QR ? 'QR' : (TOKENS[campo.token] || campo.token);
                 div.setAttribute('style', estiloCampo(campo));
@@ -232,17 +212,17 @@
 
         function renderizarLista() {
             listaCampos.innerHTML = '';
-            listaVacia.hidden = campos.length > 0;
 
             campos.forEach((campo, indice) => {
                 const fila = document.createElement('div');
                 fila.className = 'border border-gray-200 rounded-md p-2 text-xs space-y-1';
+                fila.style.opacity = campo.visible ? '' : '.55';
                 fila.innerHTML = `
-                    <div class="flex items-center justify-between">
+                    <div class="flex items-center justify-between gap-2">
                         <span class="font-medium">${TOKENS[campo.token] || campo.token}</span>
-                        <button type="button" data-accion="quitar" class="text-red-500 hover:underline">Quitar</button>
+                        <label class="flex items-center gap-1 shrink-0"><input type="checkbox" data-accion="mostrar" ${campo.visible ? 'checked' : ''}> Mostrar</label>
                     </div>
-                    <div class="flex items-center gap-2 flex-wrap">
+                    <div class="flex items-center gap-2 flex-wrap" ${campo.visible ? '' : 'hidden'}>
                         ${campo.token === TOKEN_QR
                             ? `<label>Lado (px) <input type="number" data-campo="tamano" min="40" max="300" value="${campo.tamano}" class="w-16 rounded border-gray-300 text-xs"></label>
                                <label>Color <input type="color" data-campo="color" value="${campo.color}" class="align-middle"></label>
@@ -258,7 +238,7 @@
                     </div>
                 `;
 
-                fila.querySelector('[data-accion="quitar"]').addEventListener('click', () => quitarCampo(indice));
+                fila.querySelector('[data-accion="mostrar"]').addEventListener('change', (e) => { campos[indice].visible = e.target.checked; renderizarTodo(); });
                 fila.querySelector('[data-campo="tamano"]').addEventListener('input', (e) => actualizarCampo(indice, 'tamano', parseInt(e.target.value || (campo.token === TOKEN_QR ? '90' : '24'), 10)));
                 fila.querySelector('[data-campo="color"]').addEventListener('input', (e) => actualizarCampo(indice, 'color', e.target.value));
                 fila.querySelector('[data-campo="negrita"]')?.addEventListener('change', (e) => actualizarCampo(indice, 'negrita', e.target.checked));
@@ -275,7 +255,6 @@
         }
 
         function renderizarTodo() {
-            renderizarPaleta();
             renderizarLienzo();
             renderizarLista();
             guardarJson();
