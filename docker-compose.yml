@@ -33,6 +33,7 @@ services:
       - storage_app:/var/www/html/storage/app
       # Diseño en vivo: cambios en vistas y estilos se ven al recargar, sin reconstruir.
       - ./resources/views:/var/www/html/resources/views
+      - ./app:/var/www/html/app
       - ./public/assets:/var/www/html/public/assets
 
   # Procesa la cola 'database' (generación de diplomas y correos), lo que en
