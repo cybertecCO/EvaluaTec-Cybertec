@@ -6,13 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Auditoria;
 use App\Models\Capacitacion;
 use App\Models\Video;
+use App\Services\Capacitaciones\ServicioContenido;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 class VideoController extends Controller
 {
-    public function store(Request $request, Capacitacion $capacitacion): RedirectResponse
+    public function store(Request $request, Capacitacion $capacitacion, ServicioContenido $contenido): RedirectResponse
     {
         $this->authorize('update', $capacitacion);
 
@@ -32,19 +33,14 @@ class VideoController extends Controller
             ]);
         }
 
-        $video = Video::create([
+        $contenido->agregarVideo($capacitacion, [
             'titulo' => $datos['titulo'],
             'descripcion' => $datos['descripcion'] ?? null,
             'youtube_url' => $datos['youtube_url'],
             'youtube_video_id' => $youtubeId,
             'obligatorio' => $request->boolean('obligatorio', true),
-            'porcentaje_minimo_reproduccion' => $datos['porcentaje_minimo_reproduccion'],
+            'porcentaje_minimo_reproduccion' => (int) $datos['porcentaje_minimo_reproduccion'],
         ]);
-
-        $siguienteOrden = ($capacitacion->videos()->max('capacitacion_video.orden') ?? 0) + 1;
-        $capacitacion->videos()->attach($video->id, ['orden' => $siguienteOrden]);
-
-        Auditoria::registrar('agregar_video', 'capacitacion', $capacitacion->id, null, $video->toArray());
 
         return redirect()
             ->route('admin.capacitaciones.edit', $capacitacion)

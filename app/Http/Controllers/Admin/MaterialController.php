@@ -6,14 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Auditoria;
 use App\Models\Capacitacion;
 use App\Models\Material;
+use App\Services\Capacitaciones\ServicioContenido;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 class MaterialController extends Controller
 {
-    public function store(Request $request, Capacitacion $capacitacion): RedirectResponse
+    public function store(Request $request, Capacitacion $capacitacion, ServicioContenido $contenido): RedirectResponse
     {
         $this->authorize('update', $capacitacion);
 
@@ -26,26 +26,7 @@ class MaterialController extends Controller
             'obligatorio' => ['sometimes', 'boolean'],
         ]);
 
-        $archivo = $request->file('archivo');
-        $extension = strtolower($archivo->getClientOriginalExtension());
-        $nombreArchivo = Str::uuid().'.'.$extension;
-
-        $archivo->storeAs((string) $capacitacion->id, $nombreArchivo, 'materiales');
-
-        $siguienteOrden = ($capacitacion->materiales()->max('orden') ?? 0) + 1;
-
-        $material = $capacitacion->materiales()->create([
-            'titulo' => $datos['titulo'],
-            'tipo' => Material::tipoParaExtension($extension),
-            'archivo_path' => "{$capacitacion->id}/{$nombreArchivo}",
-            'nombre_original' => $archivo->getClientOriginalName(),
-            'extension' => $extension,
-            'tamano_bytes' => $archivo->getSize(),
-            'obligatorio' => $request->boolean('obligatorio'),
-            'orden' => $siguienteOrden,
-        ]);
-
-        Auditoria::registrar('agregar_material', 'capacitacion', $capacitacion->id, null, $material->toArray());
+        $contenido->agregarMaterial($capacitacion, $request->file('archivo'), $datos['titulo'], $request->boolean('obligatorio'));
 
         return redirect()
             ->route('admin.capacitaciones.edit', $capacitacion)

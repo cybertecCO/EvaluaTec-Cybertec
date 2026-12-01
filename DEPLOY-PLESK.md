@@ -8,7 +8,9 @@ Procedimiento concreto para desplegar EVALUA-TEC en un hosting compartido con Pl
 - **MySQL/MariaDB** con un usuario dedicado (no el usuario root de la base de datos) con privilegios solo sobre la base de EVALUA-TEC.
 - **Límites de PHP** (`php.ini` del dominio en Plesk → "Configuración de PHP"):
   - `upload_max_filesize` — **mínimo 10M**. El valor por defecto de muchos hostings (2M) es insuficiente: una foto de fondo para una plantilla de diploma o una miniatura de capacitación real suele pesar más de 2MB, y con el límite por defecto el archivo se descarta en silencio antes de llegar a Laravel (el formulario falla sin explicación clara).
-  - `post_max_size` — al menos 2M por encima de `upload_max_filesize` (ej. 12M).
+  - `upload_max_filesize` recomendado: **25M** (cada material admite hasta 20 MB).
+  - `post_max_size` — **200M**. Al crear o editar una capacitación, los datos, la miniatura y VARIOS videos y materiales se guardan en un solo envío; este valor es lo máximo que pueden sumar los archivos de un mismo guardado (el formulario lo lee y avisa antes de enviar si se pasa).
+  - `max_file_uploads` — **30** (hasta 20 materiales + la miniatura en un mismo guardado).
   - `memory_limit` — **mínimo 256M** (Dompdf incrusta la imagen de fondo del diploma como base64 en el HTML antes de generar el PDF; con 128M puede agotarse la memoria).
   - `max_execution_time` — al menos 60 segundos (generación de PDF + envío de correo).
 - **Tareas programadas (cron)** disponibles en el panel de Plesk — imprescindible: sin cron, los diplomas y correos de resultado quedan encolados sin procesarse jamás (ver sección 2, paso 13).

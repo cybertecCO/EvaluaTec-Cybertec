@@ -212,6 +212,12 @@
     </div>
 </div>
 
+@if ($puedeEditar ?? true)
+    <div class="mt-6">
+        @include('admin.capacitaciones._contenido', ['capacitacion' => $capacitacion ?? null])
+    </div>
+@endif
+
 <div class="mt-6">
     <button type="submit" @disabled($sinAreasDisponibles)
         class="bg-cybertec-navy hover:bg-cybertec-blue text-white text-sm px-4 py-2 rounded-md disabled:opacity-40 disabled:cursor-not-allowed">

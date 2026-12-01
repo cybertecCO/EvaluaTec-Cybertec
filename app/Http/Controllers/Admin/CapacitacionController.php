@@ -7,10 +7,15 @@ use App\Models\Area;
 use App\Models\Auditoria;
 use App\Models\Capacitacion;
 use App\Models\Empresa;
+use App\Models\Material;
+use App\Models\Video;
+use App\Services\Capacitaciones\ServicioContenido;
 use App\Services\Imagenes\ServicioMiniaturas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class CapacitacionController extends Controller
@@ -69,7 +74,7 @@ class CapacitacionController extends Controller
         return view('admin.capacitaciones.create', compact('empresas', 'areas'));
     }
 
-    public function store(Request $request, ServicioMiniaturas $miniaturas): RedirectResponse
+    public function store(Request $request, ServicioMiniaturas $miniaturas, ServicioContenido $contenido): RedirectResponse
     {
         $this->authorize('create', Capacitacion::class);
 
@@ -83,13 +88,19 @@ class CapacitacionController extends Controller
             $datos['imagen_portada_path'] = $miniaturas->generarMiniatura($request->file('imagen_portada'), 'portadas-capacitaciones');
         }
 
-        $capacitacion = Capacitacion::create($datos + ['estado' => Capacitacion::ESTADO_BORRADOR]);
+        $nuevos = $this->contenidoNuevo($request);
 
-        Auditoria::registrar('crear', 'capacitacion', $capacitacion->id, null, $capacitacion->toArray());
+        $capacitacion = DB::transaction(function () use ($datos, $nuevos, $contenido) {
+            $capacitacion = Capacitacion::create($datos + ['estado' => Capacitacion::ESTADO_BORRADOR]);
+            Auditoria::registrar('crear', 'capacitacion', $capacitacion->id, null, $capacitacion->toArray());
+            $this->guardarContenidoNuevo($capacitacion, $nuevos, $contenido);
+
+            return $capacitacion;
+        });
 
         return redirect()
             ->route('admin.capacitaciones.edit', $capacitacion)
-            ->with('exito', 'Capacitación creada. Ahora agrega videos.');
+            ->with('exito', 'Capacitación creada'.$this->resumenContenido($nuevos).'.');
     }
 
     public function edit(Request $request, Capacitacion $capacitacion): View
@@ -106,7 +117,7 @@ class CapacitacionController extends Controller
         return view('admin.capacitaciones.edit', compact('capacitacion', 'empresas', 'areas', 'puedeEditar'));
     }
 
-    public function update(Request $request, Capacitacion $capacitacion, ServicioMiniaturas $miniaturas): RedirectResponse
+    public function update(Request $request, Capacitacion $capacitacion, ServicioMiniaturas $miniaturas, ServicioContenido $contenido): RedirectResponse
     {
         $this->authorize('update', $capacitacion);
 
@@ -125,13 +136,17 @@ class CapacitacionController extends Controller
             $datos['imagen_portada_path'] = $miniaturas->generarMiniatura($request->file('imagen_portada'), 'portadas-capacitaciones');
         }
 
-        $capacitacion->update($datos);
+        $nuevos = $this->contenidoNuevo($request);
 
-        Auditoria::registrar('actualizar', 'capacitacion', $capacitacion->id, $datosPrevios, $capacitacion->toArray());
+        DB::transaction(function () use ($capacitacion, $datos, $datosPrevios, $nuevos, $contenido) {
+            $capacitacion->update($datos);
+            Auditoria::registrar('actualizar', 'capacitacion', $capacitacion->id, $datosPrevios, $capacitacion->toArray());
+            $this->guardarContenidoNuevo($capacitacion, $nuevos, $contenido);
+        });
 
         return redirect()
             ->route('admin.capacitaciones.edit', $capacitacion)
-            ->with('exito', 'Capacitación actualizada.');
+            ->with('exito', 'Capacitación guardada'.$this->resumenContenido($nuevos).'.');
     }
 
     public function cambiarEstado(Request $request, Capacitacion $capacitacion): RedirectResponse
@@ -150,6 +165,112 @@ class CapacitacionController extends Controller
         return redirect()
             ->route('admin.capacitaciones.edit', $capacitacion)
             ->with('exito', 'Estado actualizado a: '.$datos['estado']);
+    }
+
+    /**
+     * Videos y materiales nuevos que llegan en el mismo envío que los datos de
+     * la capacitación (formulario único: nada escrito se pierde por recargar
+     * la página entre una cosa y otra). Las filas totalmente vacías se ignoran.
+     * Todo se valida ANTES de guardar nada, así un enlace de YouTube malo no
+     * deja la capacitación a medio guardar.
+     *
+     * @return array{videos: array<int, array<string, mixed>>, materiales: array<int, array<string, mixed>>}
+     */
+    private function contenidoNuevo(Request $request): array
+    {
+        $request->validate([
+            'videos_nuevos' => ['nullable', 'array', 'max:30'],
+            'videos_nuevos.*.titulo' => ['nullable', 'string', 'max:255', 'required_with:videos_nuevos.*.youtube_url'],
+            'videos_nuevos.*.youtube_url' => ['nullable', 'string', 'max:255', 'required_with:videos_nuevos.*.titulo'],
+            'videos_nuevos.*.porcentaje' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'videos_nuevos.*.obligatorio' => ['nullable', 'boolean'],
+            'materiales_nuevos' => ['nullable', 'array', 'max:20'],
+            'materiales_nuevos.*.titulo' => ['nullable', 'string', 'max:255'],
+            'materiales_nuevos.*.archivo' => ['nullable', 'file', 'max:20480', 'mimes:'.implode(',', Material::extensionesAceptadas())],
+            'materiales_nuevos.*.obligatorio' => ['nullable', 'boolean'],
+        ], [
+            'videos_nuevos.*.titulo.required_with' => 'Video nuevo #:position: falta el título.',
+            'videos_nuevos.*.youtube_url.required_with' => 'Video nuevo #:position: falta el enlace de YouTube.',
+            'videos_nuevos.*.porcentaje.*' => 'Video nuevo #:position: el porcentaje mínimo debe estar entre 1 y 100.',
+            'materiales_nuevos.*.archivo.max' => 'Material nuevo #:position: pesa más de 20 MB.',
+            'materiales_nuevos.*.archivo.mimes' => 'Material nuevo #:position: formato no admitido (usa PDF, PowerPoint o imagen).',
+            'materiales_nuevos.*.archivo.*' => 'Material nuevo #:position: el archivo no se pudo subir. Vuelve a elegirlo.',
+            'videos_nuevos.max' => 'Puedes agregar hasta 30 videos por vez.',
+            'materiales_nuevos.max' => 'Puedes agregar hasta 20 materiales por vez.',
+        ]);
+
+        $videos = [];
+        $errores = [];
+        foreach (array_values($request->input('videos_nuevos', [])) as $i => $fila) {
+            $url = trim((string) ($fila['youtube_url'] ?? ''));
+            if ($url === '' && trim((string) ($fila['titulo'] ?? '')) === '') {
+                continue;
+            }
+            $id = Video::extraerIdDeUrl($url);
+            if (! $id) {
+                $errores['videos_nuevos.'.$i.'.youtube_url'] = 'Video nuevo #'.($i + 1).': no se reconoce un video de YouTube en ese enlace.';
+                continue;
+            }
+            $videos[] = [
+                'titulo' => trim($fila['titulo']),
+                'youtube_url' => $url,
+                'youtube_video_id' => $id,
+                'obligatorio' => filter_var($fila['obligatorio'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                'porcentaje_minimo_reproduccion' => (int) ($fila['porcentaje'] ?? 80) ?: 80,
+            ];
+        }
+
+        $materiales = [];
+        foreach ((array) $request->input('materiales_nuevos', []) as $clave => $fila) {
+            $archivo = $request->file("materiales_nuevos.{$clave}.archivo");
+            if (! $archivo) {
+                // Sin archivo (fila vacía, o se perdió al volver con un error): se ignora.
+                continue;
+            }
+            $titulo = trim((string) ($fila['titulo'] ?? ''));
+            $materiales[] = [
+                'archivo' => $archivo,
+                'titulo' => $titulo !== '' ? $titulo : ServicioContenido::tituloDesdeArchivo($archivo),
+                'obligatorio' => filter_var($fila['obligatorio'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            ];
+        }
+        // Una fila con solo archivo no aparece en input() (los archivos van aparte).
+        foreach ((array) $request->file('materiales_nuevos', []) as $clave => $fila) {
+            if (! isset($request->input('materiales_nuevos', [])[$clave]) && ($fila['archivo'] ?? null)) {
+                $materiales[] = [
+                    'archivo' => $fila['archivo'],
+                    'titulo' => ServicioContenido::tituloDesdeArchivo($fila['archivo']),
+                    'obligatorio' => false,
+                ];
+            }
+        }
+
+        if ($errores) {
+            throw ValidationException::withMessages($errores);
+        }
+
+        return ['videos' => $videos, 'materiales' => $materiales];
+    }
+
+    private function guardarContenidoNuevo(Capacitacion $capacitacion, array $nuevos, ServicioContenido $contenido): void
+    {
+        foreach ($nuevos['videos'] as $video) {
+            $contenido->agregarVideo($capacitacion, $video);
+        }
+        foreach ($nuevos['materiales'] as $material) {
+            $contenido->agregarMaterial($capacitacion, $material['archivo'], $material['titulo'], $material['obligatorio']);
+        }
+    }
+
+    /** ", 2 videos y 3 materiales agregados" (vacío si no se agregó nada). */
+    private function resumenContenido(array $nuevos): string
+    {
+        $partes = array_filter([
+            ($v = count($nuevos['videos'])) ? $v.' '.($v === 1 ? 'video' : 'videos') : null,
+            ($m = count($nuevos['materiales'])) ? $m.' '.($m === 1 ? 'material' : 'materiales') : null,
+        ]);
+
+        return $partes ? ' con '.implode(' y ', $partes).' '.(($v + $m) === 1 ? 'agregado' : 'agregados') : '';
     }
 
     private function validarDatos(Request $request): array
