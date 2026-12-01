@@ -43,12 +43,21 @@
                 @php($respuesta = $intentoPregunta->respuesta)
                 @php($multiple = $intentoPregunta->tipo_congelado === 'multiple')
                 @php($bloqueada = $respuesta && ! $permiteRegresar)
+                {{-- Múltiple sin poder regresar: cada respuesta se bloquea al guardarse,
+                     así que se confirma con un botón (si no, la 1.ª casilla la cerraba). --}}
+                @php($confirmar = $multiple && ! $permiteRegresar)
                 <fieldset @class(['question', 'glass', 'is-answered' => (bool) $respuesta]) data-pregunta="{{ $intentoPregunta->id }}" @disabled($bloqueada)>
                     <legend class="question-head">
                         <span class="question-num">{{ $loop->iteration }}</span>
                         <span class="question-text">{{ $intentoPregunta->pregunta_texto_congelado }}</span>
                     </legend>
-                    <p class="question-hint">{{ $multiple ? 'Puedes elegir varias respuestas.' : 'Elige una respuesta.' }}</p>
+                    <p class="question-hint">
+                        @if ($confirmar)
+                            Puedes elegir <strong>varias</strong> respuestas. Cuando termines, pulsa <strong>Confirmar respuesta</strong>.
+                        @else
+                            {{ $multiple ? 'Puedes elegir varias respuestas.' : 'Elige una respuesta.' }}
+                        @endif
+                    </p>
 
                     <div class="options">
                         @foreach ($intentoPregunta->opciones_congeladas as $opcion)
@@ -64,6 +73,12 @@
                             </label>
                         @endforeach
                     </div>
+
+                    @if ($confirmar && ! $bloqueada)
+                        <button type="button" class="btn btn-primary btn-glow question-confirm" data-confirmar="{{ $intentoPregunta->id }}" disabled>
+                            Confirmar respuesta
+                        </button>
+                    @endif
 
                     <p class="question-state" data-estado-pregunta="{{ $intentoPregunta->id }}" aria-live="polite">
                         @if ($respuesta)
@@ -132,9 +147,11 @@
                             tarjeta.classList.add('is-answered');
                             estado(id, '<span class="state-ok">Respuesta guardada</span>');
                             if (!PERMITE_REGRESAR) tarjeta.disabled = true;
+                            porConfirmar(id)?.remove();
                             actualizarResumen();
                         } else {
                             estado(id, `<span class="state-error">${data.mensaje || data.message || 'No se pudo guardar.'}</span>`);
+                            const b = porConfirmar(id); if (b) b.disabled = false;
                         }
                     })
                     .catch(() => {
@@ -144,18 +161,41 @@
                 pendientes.add(peticion);
             }
 
+            // Preguntas que se confirman con botón (múltiple sin poder regresar).
+            const porConfirmar = (id) => document.querySelector(`[data-confirmar="${id}"]`);
+
             document.querySelectorAll('.respuesta-input').forEach((input) => {
-                input.addEventListener('change', () => guardar(input.dataset.intentoPregunta));
+                input.addEventListener('change', () => {
+                    const id = input.dataset.intentoPregunta;
+                    const boton = porConfirmar(id);
+                    if (boton) {
+                        const marcadas = document.querySelectorAll(`[data-pregunta="${id}"] .respuesta-input:checked`).length;
+                        boton.disabled = marcadas === 0;
+                        estado(id, marcadas
+                            ? `<span class="state-warn">${marcadas} ${marcadas === 1 ? 'seleccionada' : 'seleccionadas'} · falta confirmar</span>`
+                            : '');
+                        return;
+                    }
+                    guardar(id);
+                });
             });
             document.addEventListener('click', (e) => {
                 const boton = e.target.closest('[data-reintentar]');
                 if (boton) guardar(boton.dataset.reintentar);
+                const confirmar = e.target.closest('[data-confirmar]');
+                if (confirmar) {
+                    confirmar.disabled = true;
+                    guardar(confirmar.dataset.confirmar);
+                }
             });
 
             // Antes de entregar: espera los guardados pendientes y avisa si faltan preguntas.
             form.addEventListener('submit', async (e) => {
                 if (entregando) return;
                 e.preventDefault();
+                document.querySelectorAll('[data-confirmar]').forEach((b) => {
+                    if (document.querySelector(`[data-pregunta="${b.dataset.confirmar}"] .respuesta-input:checked`)) guardar(b.dataset.confirmar);
+                });
                 await Promise.allSettled([...pendientes]);
                 const faltan = TOTAL - actualizarResumen();
                 const mensaje = faltan > 0

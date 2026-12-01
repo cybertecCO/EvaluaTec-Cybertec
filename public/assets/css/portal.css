@@ -909,3 +909,7 @@ body { min-height: 100vh; background: transparent; overflow-x: clip; }
 .result-mail strong { color: var(--text); word-break: break-all; }
 .form-reenviar { display: inline-flex; margin: 0; }
 .form-reenviar .btn svg { width: 17px; height: 17px; }
+
+/* Selección múltiple que se confirma con botón (evaluaciones sin regresar). */
+.question-confirm { margin-top: 12px; }
+.question-confirm:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; filter: grayscale(.6); }

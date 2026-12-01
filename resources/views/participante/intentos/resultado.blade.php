@@ -66,7 +66,7 @@
             <h1>{{ $aprobado ? '¡Felicitaciones, aprobaste!' : 'Esta vez no fue suficiente' }}</h1>
             <p>
                 @if ($aprobado)
-                    Completaste <strong>{{ $evaluacion->nombre }}</strong>. Tu diploma se genera automáticamente y también llega a tu correo.
+                    Completaste <strong>{{ $evaluacion->nombre }}</strong>. Tu diploma te llegará a tu correo en unos minutos.
                 @elseif ($puedeReintentar)
                     Repasa la capacitación y vuelve a intentarlo. Te {{ $intentosRestantes === 1 ? 'queda' : 'quedan' }} <strong>{{ $intentosRestantes }} {{ $intentosRestantes === 1 ? 'intento' : 'intentos' }}</strong>.
                 @else
