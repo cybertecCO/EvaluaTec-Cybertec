@@ -10,11 +10,16 @@
     $ultimoEntregado = $intentos->whereIn('estado', ['entregado', 'vencido'])->sortByDesc('numero_intento')->first();
     $contenidoPendiente = $evaluacion->capacitacion && ! $evaluacion->capacitacion->contenidoObligatorioCompletoPara($participanteActual);
 
+    // Plazo por participante: corre desde su primer intento (ver Evaluacion::vencimientoPlazoPara()).
+    $vencePlazo = $evaluacion->vencimientoPlazoPara($participanteActual);
+    $plazoVencido = $vencePlazo && now()->greaterThanOrEqualTo($vencePlazo);
+
     $estado = match (true) {
         $aprobada => ['Aprobada', 'chip-ok'],
         (bool) $ultimoIntentoEnCurso => ['En curso', 'chip-lit'],
-        $contenidoPendiente => ['Bloqueada', 'chip-muted'],
         $usados >= $maximo => ['Sin intentos', 'chip-warn'],
+        $plazoVencido => ['Plazo vencido', 'chip-warn'],
+        $contenidoPendiente => ['Bloqueada', 'chip-muted'],
         default => ['Disponible', 'chip-lit'],
     };
     $formatearPct = fn ($p) => rtrim(rtrim(number_format((float) $p, 1), '0'), '.');
@@ -60,7 +65,28 @@
             @endif
         </div>
 
-        @if (! $aprobada && $contenidoPendiente)
+        {{-- Plazo para presentarla: antes de empezar, cuánto tendrá; después, hasta cuándo. --}}
+        @if (! $aprobada && $evaluacion->tienePlazo())
+            @if (! $vencePlazo)
+                <p class="eval-deadline">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+                    Tendrás <strong>{{ $evaluacion->plazoTexto() }}</strong> para presentarla desde que la comiences.
+                </p>
+            @elseif (! $plazoVencido)
+                <p @class(['eval-deadline', 'is-soon' => now()->diffInHours($vencePlazo, false) < 24])>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/></svg>
+                    Tienes hasta el <strong>{{ $vencePlazo->locale('es')->isoFormat('dddd D [de] MMMM, h:mm a') }}</strong>
+                    ({{ $vencePlazo->locale('es')->diffForHumans(['parts' => 2, 'join' => true]) }}).
+                </p>
+            @else
+                <p class="eval-deadline is-over">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></svg>
+                    Tu plazo terminó el {{ $vencePlazo->locale('es')->isoFormat('D [de] MMMM, h:mm a') }} — si necesitas más tiempo, consulta con tu administrador.
+                </p>
+            @endif
+        @endif
+
+        @if (! $aprobada && $contenidoPendiente && ! $plazoVencido)
             <p class="eval-note">
                 Primero completa la capacitación
                 <a href="{{ route('participante.capacitaciones.show', $evaluacion->capacitacion) }}">{{ $evaluacion->capacitacion->nombre }}</a>.
@@ -79,17 +105,18 @@
                 </a>
             @endif
             <a class="link-quiet" href="{{ route('participante.intentos.resultado', $intentoAprobado) }}">Ver resultado</a>
-        @elseif ($contenidoPendiente)
-            <a class="btn btn-ghost btn-pill" href="{{ route('participante.capacitaciones.show', $evaluacion->capacitacion) }}">Ir a la capacitación</a>
         @elseif ($ultimoIntentoEnCurso)
+            {{-- Un intento ya abierto siempre se puede terminar, aunque venza el plazo. --}}
             <a class="btn btn-primary btn-glow" href="{{ route('participante.intentos.mostrar', $ultimoIntentoEnCurso) }}">
                 Continuar
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
             </a>
-        @elseif ($usados >= $maximo)
+        @elseif ($usados >= $maximo || $plazoVencido)
             @if ($ultimoEntregado)
                 <a class="link-quiet" href="{{ route('participante.intentos.resultado', $ultimoEntregado) }}">Ver último resultado</a>
             @endif
+        @elseif ($contenidoPendiente)
+            <a class="btn btn-ghost btn-pill" href="{{ route('participante.capacitaciones.show', $evaluacion->capacitacion) }}">Ir a la capacitación</a>
         @else
             <a class="btn btn-primary btn-glow" href="{{ route('participante.intentos.iniciar', $evaluacion) }}">
                 {{ $usados > 0 ? 'Reintentar' : 'Comenzar' }}

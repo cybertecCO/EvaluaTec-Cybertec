@@ -97,6 +97,7 @@ class PanelController extends Controller
                 $suyos->contains(fn ($i) => $i->resultado?->aprobado) => 'aprobada',
                 $suyos->contains('estado', Intento::ESTADO_INICIADO) => 'en_curso',
                 $usados >= $maximo => 'sin_intentos',
+                $evaluacion->plazoVencidoPara($participante) => 'plazo_vencido',
                 $evaluacion->capacitacion && ! $evaluacion->capacitacion->contenidoObligatorioCompletoPara($participante) => 'bloqueada',
                 default => 'disponible',
             };

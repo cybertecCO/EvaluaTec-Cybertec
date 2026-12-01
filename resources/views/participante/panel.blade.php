@@ -20,6 +20,7 @@
         'en_curso' => ['En curso', 'lit'],
         'bloqueada' => ['Completa la capacitación', 'muted'],
         'sin_intentos' => ['Sin intentos', 'warn'],
+        'plazo_vencido' => ['Plazo vencido', 'warn'],
     ];
 @endphp
 

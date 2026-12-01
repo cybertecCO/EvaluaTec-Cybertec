@@ -25,6 +25,8 @@ class Evaluacion extends Model
         'porcentaje_aprobacion',
         'intentos_maximos',
         'tiempo_limite_minutos',
+        'plazo_cantidad',
+        'plazo_unidad',
         'fecha_inicio',
         'fecha_fin',
         'estado',
@@ -44,6 +46,18 @@ class Evaluacion extends Model
         'permite_regresar' => 'boolean',
         'mostrar_puntaje' => 'boolean',
         'mostrar_respuestas_correctas' => 'boolean',
+        'plazo_cantidad' => 'integer',
+    ];
+
+    /** Unidades del plazo para presentar la evaluación (ver vencimientoPlazoPara()). */
+    public const PLAZO_MINUTOS = 'minutos';
+    public const PLAZO_HORAS = 'horas';
+    public const PLAZO_DIAS = 'dias';
+
+    public const UNIDADES_PLAZO = [
+        self::PLAZO_MINUTOS => ['minuto', 'minutos'],
+        self::PLAZO_HORAS => ['hora', 'horas'],
+        self::PLAZO_DIAS => ['día', 'días'],
     ];
 
     public const ESTADO_BORRADOR = 'borrador';
@@ -208,5 +222,62 @@ class Evaluacion extends Model
         }
 
         return true;
+    }
+
+    // ------------------------------------------------------------------
+    // Plazo para presentarla, POR PARTICIPANTE
+    // ------------------------------------------------------------------
+    // Cuenta desde el primer intento de cada participante (cuando pulsa
+    // "Comenzar" por primera vez): a partir de ahí tiene, p. ej., 3 días para
+    // presentarla y reintentarla. Vencido, ya no puede empezar intentos nuevos
+    // (sí terminar el que tenga abierto). Para cerrarla para todos a la vez, el
+    // administrador la marca como "cerrada".
+
+    public function tienePlazo(): bool
+    {
+        return $this->plazo_cantidad > 0 && isset(self::UNIDADES_PLAZO[$this->plazo_unidad]);
+    }
+
+    /** "3 días", "1 hora", "90 minutos"; null si no tiene plazo. */
+    public function plazoTexto(): ?string
+    {
+        if (! $this->tienePlazo()) {
+            return null;
+        }
+
+        [$singular, $plural] = self::UNIDADES_PLAZO[$this->plazo_unidad];
+
+        return $this->plazo_cantidad.' '.($this->plazo_cantidad === 1 ? $singular : $plural);
+    }
+
+    /** Cuándo empezó a correr el plazo del participante (su primer intento), o null si no ha empezado. */
+    public function inicioPlazoPara(Participante $participante): ?\Illuminate\Support\Carbon
+    {
+        $primero = Intento::where('participante_id', $participante->id)
+            ->where('evaluacion_id', $this->id)
+            ->min('iniciado_at');
+
+        return $primero ? \Illuminate\Support\Carbon::parse($primero) : null;
+    }
+
+    /** Cuándo vence el plazo del participante; null si no hay plazo o aún no empieza. */
+    public function vencimientoPlazoPara(Participante $participante): ?\Illuminate\Support\Carbon
+    {
+        if (! $this->tienePlazo() || ! ($inicio = $this->inicioPlazoPara($participante))) {
+            return null;
+        }
+
+        return match ($this->plazo_unidad) {
+            self::PLAZO_MINUTOS => $inicio->copy()->addMinutes($this->plazo_cantidad),
+            self::PLAZO_HORAS => $inicio->copy()->addHours($this->plazo_cantidad),
+            default => $inicio->copy()->addDays($this->plazo_cantidad),
+        };
+    }
+
+    public function plazoVencidoPara(Participante $participante): bool
+    {
+        $vence = $this->vencimientoPlazoPara($participante);
+
+        return $vence !== null && now()->greaterThanOrEqualTo($vence);
     }
 }

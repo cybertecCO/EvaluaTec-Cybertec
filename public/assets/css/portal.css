@@ -893,3 +893,12 @@ body { min-height: 100vh; background: transparent; overflow-x: clip; }
 
 /* El brillo del icono activo del menú, sin filtro (más barato). */
 .side-nav a.is-active svg { filter: none; color: #d2c2ff; }
+
+/* Plazo para presentar la evaluación (por participante, desde su primer intento). */
+.eval-deadline { display: flex; align-items: flex-start; gap: 7px; margin-top: 8px; font-size: 0.84rem; color: var(--text-muted); }
+.eval-deadline svg { flex: none; width: 15px; height: 15px; margin-top: 2px; color: #b9a8ff; }
+.eval-deadline strong { color: var(--text); font-weight: 650; }
+.eval-deadline.is-soon { color: var(--warning); }
+.eval-deadline.is-soon svg, .eval-deadline.is-soon strong { color: var(--warning); }
+.eval-deadline.is-over { color: #ff97a7; }
+.eval-deadline.is-over svg { color: var(--danger); }

@@ -53,6 +53,18 @@ class ServicioIntentos
             ]);
         }
 
+        // Plazo por participante (desde su primer intento). Va después del
+        // "intento en curso": quien ya tenía uno abierto puede terminarlo, pero
+        // vencido el plazo no puede empezar otro.
+        if ($evaluacion->plazoVencidoPara($participante)) {
+            $vence = $evaluacion->vencimientoPlazoPara($participante);
+
+            throw ValidationException::withMessages([
+                'evaluacion' => 'Tu plazo de '.$evaluacion->plazoTexto().' para presentar esta evaluación terminó el '
+                    .$vence->locale('es')->isoFormat('D [de] MMMM [a las] h:mm a').' — si necesitas más tiempo, consulta con tu administrador.',
+            ]);
+        }
+
         $intentosUsados = Intento::where('participante_id', $participante->id)
             ->where('evaluacion_id', $evaluacion->id)
             ->whereIn('estado', [Intento::ESTADO_ENTREGADO, Intento::ESTADO_VENCIDO])

@@ -178,7 +178,7 @@ class EvaluacionController extends Controller
     {
         $administrador = $request->user();
 
-        return $request->validate([
+        $datos = $request->validate([
             'nombre' => ['required', 'string', 'max:255'],
             'descripcion' => ['nullable', 'string'],
             'categoria' => ['nullable', 'string', 'max:100'],
@@ -188,8 +188,9 @@ class EvaluacionController extends Controller
             'porcentaje_aprobacion' => ['required', 'integer', 'min:1', 'max:100'],
             'intentos_maximos' => ['required', 'integer', 'min:1'],
             'tiempo_limite_minutos' => ['nullable', 'integer', 'min:1'],
-            'fecha_inicio' => ['nullable', 'date'],
-            'fecha_fin' => ['nullable', 'date', 'after_or_equal:fecha_inicio'],
+            // Plazo por participante desde su primer intento (ver Evaluacion::vencimientoPlazoPara()).
+            'plazo_cantidad' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'plazo_unidad' => ['nullable', 'required_with:plazo_cantidad', 'in:'.implode(',', array_keys(Evaluacion::UNIDADES_PLAZO))],
             'orden_preguntas_aleatorio' => ['sometimes', 'boolean'],
             'orden_opciones_aleatorio' => ['sometimes', 'boolean'],
             'permite_regresar' => ['sometimes', 'boolean'],
@@ -207,6 +208,19 @@ class EvaluacionController extends Controller
             'mostrar_puntaje' => $request->boolean('mostrar_puntaje'),
             'mostrar_respuestas_correctas' => $request->boolean('mostrar_respuestas_correctas'),
         ];
+
+        // Sin cantidad no hay plazo (el selector de unidad siempre envía un valor).
+        if (empty($datos['plazo_cantidad'])) {
+            $datos['plazo_cantidad'] = null;
+            $datos['plazo_unidad'] = null;
+        }
+
+        // El plazo por participante reemplaza a las fechas de inicio/fin del
+        // formulario anterior: al guardar se vacían (la vista lo advierte).
+        $datos['fecha_inicio'] = null;
+        $datos['fecha_fin'] = null;
+
+        return $datos;
     }
 
     private function resolverEmpresaId(Request $request, ?int $empresaIdSolicitada): int

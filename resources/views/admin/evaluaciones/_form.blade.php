@@ -92,21 +92,38 @@
     </div>
 
     <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Tiempo límite (minutos, opcional)</label>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Duración del examen (minutos, opcional)</label>
         <input type="number" name="tiempo_limite_minutos" min="1"
             value="{{ old('tiempo_limite_minutos', $evaluacion?->tiempo_limite_minutos) }}"
             class="w-full rounded-md border-gray-300 focus:border-cybertec-blue focus:ring-cybertec-blue text-sm">
+        <p class="text-xs text-gray-400 mt-1">Cronómetro de cada intento: una vez empezado, se entrega solo al acabarse.</p>
     </div>
 
-    <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Fecha de inicio</label>
-        <input type="date" name="fecha_inicio" value="{{ old('fecha_inicio', optional($evaluacion?->fecha_inicio)->format('Y-m-d')) }}"
-            class="w-full rounded-md border-gray-300 focus:border-cybertec-blue focus:ring-cybertec-blue text-sm">
-    </div>
-    <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Fecha de fin</label>
-        <input type="date" name="fecha_fin" value="{{ old('fecha_fin', optional($evaluacion?->fecha_fin)->format('Y-m-d')) }}"
-            class="w-full rounded-md border-gray-300 focus:border-cybertec-blue focus:ring-cybertec-blue text-sm">
+    {{-- Plazo POR PARTICIPANTE, desde su primer intento (reemplaza a las fechas de inicio/fin). --}}
+    <div class="sm:col-span-2">
+        <label class="block text-sm font-medium text-gray-700 mb-1" for="plazo_cantidad">Plazo para presentarla (opcional)</label>
+        <div class="flex flex-wrap items-center gap-3">
+            <input type="number" id="plazo_cantidad" name="plazo_cantidad" min="1" placeholder="Ej. 3"
+                value="{{ old('plazo_cantidad', $evaluacion?->plazo_cantidad) }}"
+                class="w-32 rounded-md border-gray-300 focus:border-cybertec-blue focus:ring-cybertec-blue text-sm">
+            <select name="plazo_unidad" aria-label="Unidad del plazo"
+                class="w-40 rounded-md border-gray-300 focus:border-cybertec-blue focus:ring-cybertec-blue text-sm">
+                @foreach (\App\Models\Evaluacion::UNIDADES_PLAZO as $valor => [$singular, $plural])
+                    <option value="{{ $valor }}" @selected(old('plazo_unidad', $evaluacion?->plazo_unidad ?? \App\Models\Evaluacion::PLAZO_DIAS) === $valor)>{{ ucfirst($plural) }}</option>
+                @endforeach
+            </select>
+        </div>
+        <p class="text-xs text-gray-400 mt-1">
+            Cuenta para <strong>cada participante desde que la empieza por primera vez</strong>; en ese tiempo puede presentarla y reintentarla.
+            Déjalo vacío para que no tenga plazo. Para cerrarla para todos antes, usa <strong>“Marcar como cerrada”</strong> arriba.
+        </p>
+        @if ($evaluacion && ($evaluacion->fecha_inicio || $evaluacion->fecha_fin))
+            <p class="mt-2 rounded-md bg-yellow-50 border border-yellow-200 text-yellow-800 px-3 py-2 text-xs">
+                Esta evaluación tenía fechas de disponibilidad
+                ({{ optional($evaluacion->fecha_inicio)->format('d/m/Y') ?? 'sin inicio' }} – {{ optional($evaluacion->fecha_fin)->format('d/m/Y') ?? 'sin fin' }}).
+                Al guardar se reemplazan por el plazo de arriba.
+            </p>
+        @endif
     </div>
 
     <div class="sm:col-span-2">
