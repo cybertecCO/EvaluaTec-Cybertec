@@ -673,3 +673,19 @@ html.js.is-loaded .login-visual::before { opacity: 0.55; animation: dots-in 1600
   .dp-seal-ring { animation: none; stroke-dashoffset: 0; }
   .carousel-slide, .carousel-caption { transition: none; }
 }
+
+/* Etiqueta sobre el título (portada del panel administrativo). */
+.login-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 12px;
+  padding: 5px 12px 5px 9px;
+  border: 1px solid rgba(165, 133, 255, 0.35);
+  border-radius: 999px;
+  background: rgba(124, 77, 255, 0.1);
+  font-size: 0.8rem;
+  font-weight: 620;
+  color: #d6c9ff;
+}
+.login-kicker svg { width: 15px; height: 15px; color: #c4adff; }

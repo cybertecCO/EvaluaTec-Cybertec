@@ -1,0 +1,479 @@
+/* Panel administrativo (EVALUA-TEC).
+   Mismo armazón que el portal del participante (fondo nocturno, menú lateral de
+   vidrio sólido, barra superior) para que ambos se sientan un solo producto.
+   Las vistas internas del panel están escritas con utilidades de Tailwind: el
+   tema oscuro les llega por dos vías, sin tocar su lógica:
+     1. tailwind.config (en layouts/admin.blade.php) redefine grises, verdes,
+        rojos, amarillos, naranjas y azules con tonos para fondo oscuro;
+     2. abajo, "Tema para las vistas" ajusta las pocas clases que no son
+        solo color (tarjetas blancas, botones navy, campos, tablas).
+   Todas las reglas del tema van bajo .admin-app para ganarle a Tailwind. */
+
+/* (Armazón copiado de portal.css)
+   Continúa la portada sin repetirla: el mismo cielo nocturno y las montañas, pero
+   más bajos y discretos para que el contenido mande; vidrio oscuro en vez del vidrio
+   claro del login. Azul eléctrico = acción / dato verificado; morado = ambiente;
+   verde = completado. Movimiento solo con transform y opacity. */
+
+:root {
+  --violet: #7c4dff;
+  --violet-glow: #a585ff;
+  --violet-soft: rgba(124, 77, 255, 0.16);
+  --violet-faint: rgba(124, 77, 255, 0.08);
+  --brand-gradient: linear-gradient(135deg, #2f6bff 0%, #6a4dff 55%, #a585ff 100%);
+  /* Vidrio "sólido": más opaco y SIN backdrop-filter. Desenfocar lo de atrás obligaba
+     al navegador a recalcular el blur de cada tarjeta en cada cuadro (las estrellas
+     se mueven detrás) y en cada scroll: era la causa principal del lag. */
+  --glass: linear-gradient(180deg, rgba(26, 22, 60, 0.88), rgba(12, 11, 32, 0.92));
+  --glass-line: rgba(196, 184, 255, 0.14);
+  --side-width: 272px;
+}
+
+html { background: #07061a; }
+body { min-height: 100vh; background: transparent; overflow-x: clip; }
+
+/* ===================== Fondo nocturno ===================== */
+
+/* El fondo vive en su propia capa de la GPU (contain + translateZ): al hacer scroll
+   el navegador no lo vuelve a pintar, solo lo compone. */
+.night { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; contain: strict; transform: translateZ(0); }
+.night > * { position: absolute; inset: 0; }
+
+.night-sky {
+  background:
+    radial-gradient(ellipse 60% 45% at 78% 100%, rgba(124, 77, 255, 0.26), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 10% 0%, rgba(47, 107, 255, 0.14), transparent 70%),
+    linear-gradient(180deg, #08071d 0%, #0e0b2b 55%, #1a1543 100%);
+}
+
+.night-stars span {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: #e6e0ff;
+  /* Solo opacidad: es lo más barato de animar. */
+  animation: twinkle var(--t, 4s) ease-in-out var(--d, 0s) infinite;
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.12; }
+  50% { opacity: 0.9; }
+}
+
+.night-mountains { inset: auto 0 0 0; width: 100%; height: 34vh; opacity: 0.9; }
+
+/* Grano sin mix-blend-mode (la mezcla obligaba a recomponer toda la pantalla). */
+.night-grain {
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ===================== Estructura ===================== */
+
+.portal-app { display: grid; grid-template-columns: var(--side-width) minmax(0, 1fr); min-height: 100vh; }
+.menu-check { position: absolute; opacity: 0; pointer-events: none; }
+/* El velo del menú móvil no ocupa celda en la cuadrícula (si no, empuja el contenido). */
+.menu-scrim { display: none; }
+
+/* Menú lateral: vidrio flotante, separado del borde. */
+.side {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 32px);
+  margin: 16px 0 16px 16px;
+  padding: 22px 16px 16px;
+  border: 1px solid var(--glass-line);
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(22, 18, 52, 0.96), rgba(10, 10, 28, 0.97));
+  box-shadow: 0 20px 50px -30px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.brand { display: inline-flex; align-items: center; gap: 11px; padding: 0 8px; color: var(--text); }
+.brand:hover { text-decoration: none; }
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--brand-gradient);
+  box-shadow: 0 0 0 1px rgba(196, 173, 255, 0.45), 0 8px 24px -6px rgba(106, 77, 255, 0.9);
+}
+.brand-mark svg { width: 19px; height: 19px; color: #fff; }
+.brand-name { font-weight: 780; font-stretch: var(--display-stretch); letter-spacing: -0.02em; font-size: 1.05rem; }
+.brand-name span { background: linear-gradient(90deg, #8fb0ff, #c4adff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.side-label { margin: 10px 8px 22px; font-size: 0.74rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-faint); }
+
+.side-nav { display: grid; gap: 4px; }
+.side-nav a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  color: var(--text-muted);
+  font-weight: 560;
+  transition: background var(--speed) var(--ease-out), color var(--speed) var(--ease-out);
+}
+.side-nav a:hover { text-decoration: none; background: rgba(255, 255, 255, 0.05); color: var(--text); }
+.side-nav svg { width: 19px; height: 19px; flex: none; }
+
+/* Sección activa: fondo azul→morado tenue y un indicador encendido. */
+.side-nav a.is-active {
+  color: #fff;
+  background: linear-gradient(90deg, rgba(47, 107, 255, 0.22), rgba(124, 77, 255, 0.14));
+  box-shadow: inset 0 0 0 1px rgba(165, 133, 255, 0.28);
+}
+.side-nav a.is-active svg { color: #c4adff; filter: drop-shadow(0 0 6px rgba(124, 77, 255, 0.9)); }
+.side-nav a.is-active::before {
+  content: "";
+  position: absolute;
+  left: -16px;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(180deg, #4d8dff, #a585ff);
+  box-shadow: 0 0 12px 1px rgba(124, 77, 255, 0.9);
+}
+
+.side-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding: 10px;
+  border: 1px solid var(--glass-line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--brand-gradient);
+  font-size: 0.82rem;
+  font-weight: 760;
+  color: #fff;
+}
+.side-user-info { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; line-height: 1.3; }
+.side-user-info strong, .side-user-info small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.side-user-info strong { font-size: 0.86rem; font-weight: 640; }
+.side-user-info small { font-size: 0.74rem; color: var(--text-faint); }
+.side-user form { margin-left: auto; }
+.side-foot { margin: 12px 8px 0; font-size: 0.72rem; color: var(--text-faint); }
+
+.main { min-width: 0; }
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 26px clamp(16px, 3vw, 40px) 0;
+}
+.top-title { display: grid; line-height: 1.2; }
+.top-kicker { font-size: 0.78rem; color: var(--text-faint); }
+.top-title strong { font-size: 1.05rem; font-weight: 700; font-stretch: 110%; }
+.top-date { display: inline-block; margin-left: auto; font-size: 0.84rem; color: var(--text-muted); }
+.top-date::first-letter { text-transform: uppercase; }
+.menu-toggle { display: none; }
+
+.content { max-width: 1240px; margin: 0; padding: 22px clamp(16px, 3vw, 40px) 48px; }
+
+/* Entrada en cascada más pausada que la de base.css. */
+.content > * { animation-duration: 900ms; animation-delay: calc(var(--i, 0) * 110ms + 80ms); }
+
+.flash { margin-bottom: 16px; padding: 12px 16px; border-radius: 14px; font-size: 0.9rem; }
+.flash-ok { border: 1px solid rgba(43, 217, 160, 0.35); background: var(--success-soft); color: var(--success); }
+.flash-error { border: 1px solid rgba(255, 107, 129, 0.35); background: var(--danger-soft); color: var(--danger); }
+
+
+/* ===================== Adaptación del armazón ===================== */
+
+@media (max-width: 900px) {
+  .portal-app { grid-template-columns: minmax(0, 1fr); }
+  .side {
+    position: fixed;
+    z-index: 40;
+    top: 0;
+    left: 0;
+    width: var(--side-width);
+    height: 100vh;
+    margin: 0;
+    border-radius: 0 22px 22px 0;
+    background: linear-gradient(180deg, rgba(20, 17, 48, 0.97), rgba(9, 9, 26, 0.98));
+    transform: translateX(-105%);
+    transition: transform 420ms var(--ease-out);
+  }
+  .menu-check:checked ~ .portal-app .side { transform: none; }
+  .menu-scrim { display: block; position: fixed; inset: 0; z-index: 30; background: rgba(3, 3, 12, 0.55); opacity: 0; pointer-events: none; transition: opacity 320ms; }
+  .menu-check:checked ~ .portal-app .menu-scrim { opacity: 1; pointer-events: auto; }
+  .menu-toggle { display: inline-grid; }
+  .top { padding-top: 16px; }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .night-stars span { animation: none; }
+}
+
+/* Sin View Transitions entre páginas (en cada clic tomaban "fotos" de las dos páginas). */
+@view-transition { navigation: none; }
+.side-nav a.is-active svg { filter: none; color: #d2c2ff; }
+
+/* ===================== Menú lateral: secciones ===================== */
+
+.side-nav { gap: 2px; overflow-y: auto; margin-right: -6px; padding-right: 6px; }
+.side-section { margin: 16px 12px 6px; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-faint); }
+.side-section:first-child { margin-top: 0; }
+.side-nav a { padding: 9px 12px; }
+.side-role { display: inline-block; margin-top: 2px; padding: 1px 8px; border-radius: 999px; background: var(--violet-soft); color: #cdbdff; font-size: 0.7rem; font-weight: 620; }
+
+/* ===================== Tema para las vistas (utilidades de Tailwind) ===================== */
+
+.admin-app { color: var(--text); }
+.admin-app .content { max-width: 1320px; }
+
+/* Tarjetas: "bg-white" pasa a vidrio oscuro sólido. */
+.admin-app .bg-white {
+  background: var(--glass);
+  border-color: var(--glass-line);
+}
+.admin-app .shadow-sm, .admin-app .shadow { box-shadow: 0 14px 34px -22px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.04); }
+.admin-app .rounded-lg { border-radius: 16px; }
+.admin-app .rounded-xl { border-radius: 20px; }
+
+/* Títulos y enlaces de la marca. */
+.admin-app .text-cybertec-navy { color: var(--text); }
+.admin-app h1.text-cybertec-navy, .admin-app .text-2xl { letter-spacing: -0.02em; font-stretch: 110%; }
+.admin-app .border-cybertec-navy { border-color: rgba(165, 133, 255, 0.5); }
+
+/* Botón principal (bg-cybertec-navy): degradado azul → morado. */
+.admin-app .bg-cybertec-navy {
+  background-color: transparent;
+  background-image: var(--brand-gradient);
+  box-shadow: 0 10px 26px -14px rgba(106, 77, 255, 0.95);
+  transition: filter var(--speed), box-shadow var(--speed);
+}
+.admin-app .bg-cybertec-navy:hover { filter: brightness(1.12); }
+.admin-app a.bg-cybertec-navy:hover { text-decoration: none; }
+.admin-app .bg-cybertec-navy\/10, .admin-app .bg-cybertec-navy\/5 { background-color: var(--violet-soft); background-image: none; box-shadow: none; }
+.admin-app .group:hover .group-hover\:bg-cybertec-navy { background-image: var(--brand-gradient); }
+
+/* Campos: fondo de campo oscuro, borde de vidrio, foco morado. */
+.admin-app input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):not([type="range"]),
+.admin-app select,
+.admin-app textarea {
+  border: 1px solid rgba(196, 184, 255, 0.18);
+  border-radius: 10px;
+  padding: 0.6rem 0.8rem;
+  background-color: rgba(5, 6, 16, 0.7);
+  color: var(--text);
+  caret-color: #c4adff;
+  line-height: 1.4;
+  transition: border-color var(--speed), box-shadow var(--speed);
+}
+.admin-app input::placeholder, .admin-app textarea::placeholder { color: var(--text-faint); }
+.admin-app input:focus, .admin-app select:focus, .admin-app textarea:focus {
+  outline: none;
+  border-color: var(--violet-glow);
+  box-shadow: 0 0 0 3px rgba(124, 77, 255, 0.2);
+}
+.admin-app input:disabled, .admin-app select:disabled, .admin-app textarea:disabled { opacity: 0.6; cursor: not-allowed; }
+.admin-app select { color-scheme: dark; }
+.admin-app select option { background: #141133; color: var(--text); }
+.admin-app input[type="date"] { color-scheme: dark; }
+.admin-app input[type="checkbox"], .admin-app input[type="radio"] { width: 16px; height: 16px; accent-color: #7c4dff; }
+.admin-app input[type="color"] { width: 44px; height: 36px; padding: 2px; border: 1px solid var(--glass-line); border-radius: 8px; background: transparent; }
+.admin-app input[type="file"] { color: var(--text-muted); font-size: 0.88rem; }
+.admin-app input[type="file"]::file-selector-button {
+  margin-right: 12px;
+  padding: 7px 14px;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.admin-app label { color: inherit; }
+
+/* Tablas: encabezado discreto y fila resaltada al pasar el mouse. */
+.admin-app table { border-collapse: collapse; }
+.admin-app thead { background: rgba(255, 255, 255, 0.03); }
+.admin-app thead th { font-size: 0.78rem; font-weight: 620; letter-spacing: 0.02em; color: var(--text-faint); }
+.admin-app tbody tr { transition: background var(--speed); }
+.admin-app tbody tr:hover { background: rgba(124, 77, 255, 0.05); }
+.admin-app .divide-gray-100 > * + * { border-color: rgba(196, 184, 255, 0.08); }
+
+/* Enlaces de acción en tablas ("Editar", "Ver"…). */
+.admin-app a.text-cybertec-blue, .admin-app button.text-cybertec-blue { color: #9fb6ff; }
+.admin-app a.text-cybertec-blue:hover { color: #c4d3ff; }
+
+/* Avisos (rojo / verde / amarillo) con borde del mismo tono. */
+.admin-app .bg-red-50 { border-color: rgba(255, 107, 129, 0.35); }
+.admin-app .bg-green-50 { border-color: rgba(43, 217, 160, 0.35); }
+.admin-app .bg-yellow-50 { border-color: rgba(255, 194, 92, 0.35); }
+
+/* Paginación de Laravel (usa bg-white / ring-gray-300). */
+.admin-app nav[role="navigation"] a, .admin-app nav[role="navigation"] span[aria-current] > span, .admin-app nav[role="navigation"] span[aria-disabled] > span { border-color: var(--glass-line); }
+.admin-app nav[role="navigation"] span[aria-current] > span { background-image: var(--brand-gradient); color: #fff; }
+.admin-app nav[role="navigation"] .ring-gray-300 { --tw-ring-color: rgba(196, 184, 255, 0.18); }
+
+/* Código, pre y bloques de texto técnico (plantillas, correo). */
+.admin-app code, .admin-app pre { font-family: var(--font-mono); color: #d8ccff; }
+.admin-app textarea.font-mono { font-size: 0.86rem; }
+
+/* ===================== Dashboard ===================== */
+
+.adm-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px;
+  align-items: center;
+  overflow: hidden;
+  padding: clamp(22px, 3vw, 34px);
+  border: 1px solid var(--glass-line);
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse 60% 120% at 100% 0%, rgba(124, 77, 255, 0.28), transparent 60%),
+    radial-gradient(ellipse 50% 90% at 0% 100%, rgba(47, 107, 255, 0.16), transparent 60%),
+    var(--glass);
+}
+.adm-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(186, 170, 255, 0.28) 1px, transparent 1.5px);
+  background-size: 7px 7px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 40%, #000 100%);
+  mask-image: linear-gradient(90deg, transparent 40%, #000 100%);
+  opacity: 0.4;
+  pointer-events: none;
+}
+.adm-hero > * { position: relative; }
+.adm-kicker { font-size: 0.86rem; font-weight: 600; color: #cdbdff; }
+.adm-hero-title { margin-top: 6px; font-size: clamp(1.9rem, 1.3rem + 1.6vw, 2.7rem); font-weight: 820; letter-spacing: -0.035em; line-height: 1.08; font-stretch: 112%; }
+.adm-grad { background: linear-gradient(95deg, #6a9bff 0%, #9a7bff 55%, #d0bfff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.adm-hero-sub { margin-top: 8px; color: var(--text-muted); }
+.adm-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.adm-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 18px;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 620;
+  white-space: nowrap;
+  transition: border-color var(--speed), background var(--speed), filter var(--speed);
+}
+.adm-btn:hover { text-decoration: none; border-color: rgba(165, 133, 255, 0.45); background: var(--violet-faint); }
+.adm-btn svg { width: 17px; height: 17px; }
+.adm-btn.is-primary { border: none; background: var(--brand-gradient); box-shadow: 0 12px 30px -14px rgba(106, 77, 255, 0.95); }
+.adm-btn.is-primary:hover { filter: brightness(1.12); }
+
+/* Fila de indicadores (stat tiles): etiqueta, valor y nota. */
+.adm-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-top: 18px; }
+.adm-kpi {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "icon label" "icon value";
+  column-gap: 12px;
+  align-items: center;
+  padding: 16px 18px;
+  border: 1px solid var(--glass-line);
+  border-radius: 18px;
+  background: var(--glass);
+  color: var(--text);
+  transition: transform 320ms var(--ease-out), border-color var(--speed);
+}
+a.adm-kpi:hover { text-decoration: none; transform: translateY(-3px); border-color: rgba(165, 133, 255, 0.4); }
+.adm-kpi-icon { grid-area: icon; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--violet-soft); color: #c4adff; }
+.adm-kpi-icon svg { width: 21px; height: 21px; }
+.adm-kpi-icon.is-blue { background: var(--electric-soft); color: #8fb0ff; }
+.adm-kpi-icon.is-green { background: var(--success-soft); color: var(--success); }
+.adm-kpi-label { grid-area: label; font-size: 0.8rem; color: var(--text-muted); }
+.adm-kpi-value { grid-area: value; font-size: 1.7rem; font-weight: 800; font-stretch: 112%; line-height: 1.15; font-variant-numeric: tabular-nums; }
+
+.adm-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 18px; margin-top: 18px; align-items: start; }
+.adm-card { padding: 20px 22px; border: 1px solid var(--glass-line); border-radius: 22px; background: var(--glass); }
+.adm-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.adm-card-head h2 { font-size: 1.02rem; font-weight: 700; }
+.adm-card-head a, .adm-card-head span { font-size: 0.82rem; color: #b9a8ff; }
+.adm-card-head span { color: var(--text-faint); }
+
+/* Tasa de aprobación: cifra principal + medidor (no dona). */
+.adm-rate-value { font-size: clamp(2.8rem, 2rem + 2vw, 3.6rem); font-weight: 820; font-stretch: 115%; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.adm-rate-value small { margin-left: 2px; font-size: 0.45em; font-weight: 700; color: var(--text-muted); }
+.adm-rate-caption { margin-top: 6px; font-size: 0.86rem; color: var(--text-muted); }
+.adm-meter { position: relative; height: 10px; margin-top: 18px; overflow: hidden; border-radius: 10px; background: rgba(43, 217, 160, 0.14); }
+.adm-meter-fill { display: block; height: 100%; width: calc(var(--valor, 0) * 1%); border-radius: inherit; background: #2bd9a0; transform-origin: left; animation: meter-grow 1200ms var(--ease-out) 300ms both; }
+@keyframes meter-grow { from { transform: scaleX(0); } }
+.adm-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; font-size: 0.84rem; color: var(--text-muted); }
+.adm-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.adm-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.adm-legend strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.adm-dot-ok { background: #2bd9a0; }
+.adm-dot-ko { background: rgba(43, 217, 160, 0.14); box-shadow: inset 0 0 0 1px rgba(43, 217, 160, 0.4); }
+.adm-empty { padding: 18px 0; color: var(--text-faint); font-size: 0.9rem; }
+
+/* Últimos diplomas. */
+.adm-list { display: grid; gap: 2px; }
+.adm-list-item { display: flex; align-items: center; gap: 12px; padding: 10px; margin: 0 -10px; border-radius: 14px; }
+.adm-list-item:hover { background: rgba(255, 255, 255, 0.03); }
+.adm-seal { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 50%; background: var(--success-soft); color: var(--success); }
+.adm-seal svg { width: 19px; height: 19px; }
+.adm-list-body { display: grid; flex: 1; min-width: 0; line-height: 1.35; }
+.adm-list-body strong, .adm-list-body small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.adm-list-body strong { font-size: 0.9rem; font-weight: 620; }
+.adm-list-body small { font-size: 0.78rem; color: var(--text-faint); }
+.adm-when { flex: none; font-size: 0.76rem; color: var(--text-faint); }
+
+/* Resumen por empresa: tabla con un medidor por fila (meter list). */
+.adm-table-wrap { overflow-x: auto; margin: 0 -22px -20px; padding: 0 22px 8px; }
+.adm-table { width: 100%; font-size: 0.88rem; }
+.adm-table th { padding: 10px 12px; text-align: center; font-size: 0.76rem; font-weight: 620; color: var(--text-faint); white-space: nowrap; }
+.adm-table th:first-child, .adm-table td:first-child { text-align: left; padding-left: 0; }
+.adm-table td { padding: 12px; border-top: 1px solid rgba(196, 184, 255, 0.08); text-align: center; font-variant-numeric: tabular-nums; }
+.adm-table td a { font-weight: 620; color: var(--text); }
+.adm-table td a:hover { color: #c4adff; }
+.adm-row-meter { display: grid; grid-template-columns: 80px auto; gap: 10px; align-items: center; justify-content: end; }
+.adm-row-meter .adm-meter { height: 6px; margin-top: 0; }
+.adm-row-meter b { min-width: 38px; text-align: right; font-weight: 650; }
+
+/* Accesos rápidos. */
+.adm-shortcuts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.adm-shortcut { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--glass-line); border-radius: 16px; background: var(--glass); color: var(--text); transition: transform 320ms var(--ease-out), border-color var(--speed); }
+.adm-shortcut:hover { text-decoration: none; transform: translateY(-3px); border-color: rgba(165, 133, 255, 0.4); }
+.adm-shortcut span:first-child { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 11px; background: var(--violet-soft); color: #c4adff; }
+.adm-shortcut svg { width: 19px; height: 19px; }
+.adm-shortcut strong { display: block; font-size: 0.9rem; font-weight: 650; }
+.adm-shortcut small { font-size: 0.76rem; color: var(--text-faint); }
+.adm-section-title { margin: 26px 0 12px; font-size: 0.82rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); }
+
+@media (max-width: 1100px) {
+  .adm-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .adm-hero { grid-template-columns: minmax(0, 1fr); }
+  .top-date { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .adm-meter-fill { animation: none; }
+}
+
+/* Etiquetas de estado ("No aprobado", "Activo"…) siempre en una sola línea. */
+.admin-app span.rounded-full { white-space: nowrap; }
