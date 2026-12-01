@@ -88,7 +88,7 @@ class CapacitacionController extends Controller
             ->exists();
 
         if (! $visible || ! $capacitacion->estaVigente()) {
-            abort(Response::HTTP_FORBIDDEN, 'Esta capacitación no está disponible para ti.');
+            abort(Response::HTTP_FORBIDDEN, 'Esa capacitación no está asignada a ti o ya no está disponible. Si crees que es un error, consulta con tu administrador.');
         }
     }
 

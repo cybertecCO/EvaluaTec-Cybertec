@@ -39,6 +39,32 @@ return Application::configure(basePath: dirname(__DIR__))
         //  - cualquier otro formulario: se vuelve a la página con lo escrito
         //    (menos contraseñas) y un aviso para intentarlo de nuevo.
         // La protección CSRF sigue activa: nada se procesa con un token inválido.
+        // Portal del participante: algo que no le corresponde o ya no existe
+        // (403/404: una capacitación de otra área, una evaluación aún no
+        // habilitada, un material de otro curso…) no muestra la pantalla de
+        // error en crudo: vuelve a donde estaba (o a su panel) con un aviso.
+        // Las peticiones AJAX (progreso de videos) siguen recibiendo el código.
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, \Illuminate\Http\Request $request) {
+            if (! in_array($e->getStatusCode(), [403, 404], true)
+                || ! $request->is('panel', 'panel/*')
+                || $request->expectsJson()
+                || ! \Illuminate\Support\Facades\Auth::guard('participante')->check()) {
+                return null;
+            }
+
+            // 404: el mensaje interno es técnico ("No query results for model…").
+            $mensaje = $e->getStatusCode() === 404
+                ? 'Lo que buscabas ya no existe o no está disponible.'
+                : ($e->getMessage() !== '' ? $e->getMessage() : 'No tienes acceso a esa página.');
+
+            $anterior = url()->previous();
+            $destino = $anterior && $anterior !== $request->fullUrl() && str_starts_with($anterior, url('/panel'))
+                ? $anterior
+                : route('participante.panel');
+
+            return redirect($destino)->with('error', $mensaje);
+        });
+
         $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, \Illuminate\Http\Request $request) {
             if ($e->getStatusCode() !== 419) {
                 return null;
