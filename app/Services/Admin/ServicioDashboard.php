@@ -62,7 +62,6 @@ class ServicioDashboard
             $this->empresasSinCorreo(),
             $this->correosFallidos(),
             $this->intentosAgotados(),
-            $this->proximosCierres(),
         ];
     }
 
@@ -176,51 +175,6 @@ class ServicioDashboard
                     ? route('admin.evaluaciones.edit', $evaluaciones[$fila->evaluacion_id]) : null,
             ])->all(),
         ];
-    }
-
-    /** Evaluaciones y capacitaciones publicadas que cierran en los próximos 7 días. */
-    private function proximosCierres(): array
-    {
-        $hoy = now()->toDateString();
-        $limite = now()->addDays(7)->toDateString();
-        $ids = $this->idsEmpresas();
-
-        $evaluaciones = Evaluacion::where('estado', Evaluacion::ESTADO_PUBLICADA)
-            ->whereIn('empresa_id', $ids)->whereBetween('fecha_fin', [$hoy, $limite])->orderBy('fecha_fin')->get();
-        $capacitaciones = Capacitacion::where('estado', Capacitacion::ESTADO_PUBLICADA)
-            ->whereIn('empresa_id', $ids)->whereBetween('fecha_fin', [$hoy, $limite])->orderBy('fecha_fin')->get();
-
-        $detalle = $evaluaciones->map(fn ($e) => [
-            'texto' => 'Evaluación · '.$e->nombre.' · cierra '.$this->cuando($e->fecha_fin),
-            'enlace' => route('admin.evaluaciones.edit', $e),
-            'fecha' => $e->fecha_fin,
-        ])->concat($capacitaciones->map(fn ($c) => [
-            'texto' => 'Capacitación · '.$c->nombre.' · cierra '.$this->cuando($c->fecha_fin),
-            'enlace' => route('admin.capacitaciones.edit', $c),
-            'fecha' => $c->fecha_fin,
-        ]))->sortBy('fecha')->take(5)->values()->all();
-
-        return [
-            'clave' => 'cierres',
-            'titulo' => 'Cierran en los próximos 7 días',
-            'numero' => $evaluaciones->count() + $capacitaciones->count(),
-            'descripcion' => 'Después de su fecha de fin, los participantes ya no pueden verlas ni presentarlas.',
-            'enlace' => null,
-            'accion' => null,
-            'gravedad' => 'media',
-            'detalle' => $detalle,
-        ];
-    }
-
-    private function cuando($fecha): string
-    {
-        $dias = (int) now()->startOfDay()->diffInDays($fecha->copy()->startOfDay(), false);
-
-        return match (true) {
-            $dias <= 0 => 'hoy',
-            $dias === 1 => 'mañana',
-            default => "en {$dias} días",
-        };
     }
 
     // =====================================================================

@@ -82,16 +82,6 @@
             — toda capacitación debe pertenecer a un área.
         </div>
     @endif
-    <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Fecha de inicio</label>
-        <input type="date" name="fecha_inicio" value="{{ old('fecha_inicio', optional($capacitacion?->fecha_inicio)->format('Y-m-d')) }}"
-            class="w-full rounded-md border-gray-300 focus:border-cybertec-blue focus:ring-cybertec-blue text-sm">
-    </div>
-    <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Fecha de fin</label>
-        <input type="date" name="fecha_fin" value="{{ old('fecha_fin', optional($capacitacion?->fecha_fin)->format('Y-m-d')) }}"
-            class="w-full rounded-md border-gray-300 focus:border-cybertec-blue focus:ring-cybertec-blue text-sm">
-    </div>
     <div class="sm:col-span-2">
         <label class="block text-sm font-medium text-gray-700 mb-1">Descripción</label>
         <textarea name="descripcion" rows="2" class="w-full rounded-md border-gray-300 focus:border-cybertec-blue focus:ring-cybertec-blue text-sm">{{ old('descripcion', $capacitacion?->descripcion) }}</textarea>

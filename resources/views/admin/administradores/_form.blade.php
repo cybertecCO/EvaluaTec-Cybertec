@@ -31,15 +31,17 @@
             @endforeach
         </select>
         <p class="text-xs text-gray-400 mt-1">
-            Súper admin de empresa: gestiona participantes y usuarios de su empresa. Supervisor: solo consulta resultados, sin poder crear ni modificar nada.
+            <strong>Super Admin:</strong> administra toda la plataforma, sin empresa.
+            <strong>Administrador:</strong> gestiona participantes y usuarios de su empresa.
+            <strong>Usuario avanzado:</strong> solo consulta, sin crear ni modificar nada.
         </p>
     </div>
 
     @if (isset($empresas) && $empresas->isNotEmpty())
-        <div>
+        <div id="campo-empresa">
             <label class="block text-sm font-medium text-gray-700 mb-1">Empresa</label>
             <select name="empresa_id" id="selector-empresa" class="w-full rounded-md border-gray-300 focus:border-cybertec-blue focus:ring-cybertec-blue text-sm">
-                <option value="">Sin empresa (perfil general)</option>
+                <option value="">Elige una empresa</option>
                 @foreach ($empresas as $empresa)
                     <option value="{{ $empresa->id }}" @selected((int) old('empresa_id', $usuario?->empresa_id) === $empresa->id)>
                         {{ $empresa->nombre }}
@@ -72,11 +74,24 @@
 <script>
     (function () {
         const ID_ROL_SUPERVISOR = {{ (int) optional($roles->firstWhere('nombre', \App\Models\Rol::SUPERVISOR))->id }};
+        const ID_ROL_GENERAL = {{ (int) optional($roles->firstWhere('nombre', \App\Models\Rol::GENERAL))->id }};
         const selectorRol = document.getElementById('selector-rol');
         const campoArea = document.getElementById('campo-area');
+        const campoEmpresa = document.getElementById('campo-empresa');
 
         function actualizarVisibilidadArea() {
-            campoArea.hidden = parseInt(selectorRol.value, 10) !== ID_ROL_SUPERVISOR;
+            const rol = parseInt(selectorRol.value, 10);
+            campoArea.hidden = rol !== ID_ROL_SUPERVISOR;
+
+            // Super Admin: sin empresa (el campo se oculta y se vacía). Los demás
+            // perfiles la exigen.
+            if (campoEmpresa) {
+                const esGeneral = rol === ID_ROL_GENERAL;
+                const selector = campoEmpresa.querySelector('select');
+                campoEmpresa.hidden = esGeneral;
+                selector.required = ! esGeneral;
+                if (esGeneral) selector.value = '';
+            }
         }
 
         selectorRol.addEventListener('change', actualizarVisibilidadArea);

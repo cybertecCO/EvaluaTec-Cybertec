@@ -161,8 +161,6 @@ class CapacitacionController extends Controller
             'descripcion' => ['nullable', 'string'],
             'categoria' => ['nullable', 'string', 'max:100'],
             'instrucciones' => ['nullable', 'string'],
-            'fecha_inicio' => ['nullable', 'date'],
-            'fecha_fin' => ['nullable', 'date', 'after_or_equal:fecha_inicio'],
             'empresa_id' => [
                 $administrador->esGeneral() ? 'required' : 'nullable',
                 'integer', 'exists:empresas,id',
@@ -171,7 +169,13 @@ class CapacitacionController extends Controller
             // un área ya creada en el menú de Áreas.
             'area_id' => ['required', 'integer', 'exists:areas,id'],
             'imagen_portada' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-        ]);
+        ]) + [
+            // Las capacitaciones ya no tienen fechas de disponibilidad: quedan
+            // abiertas mientras estén publicadas. El tiempo límite vive en el
+            // plazo de cada evaluación (contado desde que la persona empieza).
+            'fecha_inicio' => null,
+            'fecha_fin' => null,
+        ];
     }
 
     /**

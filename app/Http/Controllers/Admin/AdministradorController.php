@@ -159,6 +159,10 @@ class AdministradorController extends Controller
 
     private function validarDatos(Request $request, Administrador $actor, ?int $administradorId = null): array
     {
+        // El perfil general (Super Admin) no pertenece a ninguna empresa: solo los
+        // perfiles de empresa y supervisor exigen elegir una.
+        $esPerfilGeneral = Rol::whereKey((int) $request->input('rol_id'))->value('nombre') === Rol::GENERAL;
+
         return $request->validate([
             'nombre' => ['required', 'string', 'max:255'],
             'email' => [
@@ -172,10 +176,12 @@ class AdministradorController extends Controller
             // privilegios como un error de validación cualquiera.
             'rol_id' => ['required', 'integer', Rule::exists('roles', 'id')],
             'empresa_id' => [
-                $actor->esGeneral() ? 'required' : 'nullable',
+                $actor->esGeneral() && ! $esPerfilGeneral ? 'required' : 'nullable',
                 'integer', 'exists:empresas,id',
             ],
             'area_id' => ['nullable', 'integer', 'exists:areas,id'],
+        ], [
+            'empresa_id.required' => 'Elige la empresa a la que pertenece este usuario (solo el perfil Super Admin va sin empresa).',
         ]);
     }
 
@@ -204,6 +210,11 @@ class AdministradorController extends Controller
     {
         if (! $actor->esGeneral()) {
             return $actor->empresa_id;
+        }
+
+        // Un Super Admin nunca queda ligado a una empresa (vería solo esa).
+        if (Rol::whereKey((int) $request->input('rol_id'))->value('nombre') === Rol::GENERAL) {
+            return null;
         }
 
         return $empresaIdSolicitada;

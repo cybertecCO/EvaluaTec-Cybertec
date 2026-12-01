@@ -116,7 +116,6 @@
                             'sin_correo' => 'Correo configurado',
                             'correos_fallidos' => 'Sin correos fallidos',
                             'intentos_agotados' => 'Nadie agotó sus intentos',
-                            'cierres' => 'Sin cierres esta semana',
                             default => $alerta['titulo'],
                         } }}
                     </span>

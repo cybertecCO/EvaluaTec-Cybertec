@@ -54,7 +54,6 @@
                                 <th class="px-4 py-3">Empresa</th>
                             @endif
                             <th class="px-4 py-3">Categoría</th>
-                            <th class="px-4 py-3">Vigencia</th>
                             <th class="px-4 py-3">Estado</th>
                             <th class="px-4 py-3 text-right">Acciones</th>
                         </tr>
@@ -78,11 +77,6 @@
                                     <td class="px-4 py-3 text-gray-500">{{ $capacitacion->empresa->nombre }}</td>
                                 @endif
                                 <td class="px-4 py-3 text-gray-500">{{ $capacitacion->categoria ?? '—' }}</td>
-                                <td class="px-4 py-3 text-gray-500 text-xs">
-                                    {{ optional($capacitacion->fecha_inicio)->format('d/m/Y') ?? 'Sin inicio' }}
-                                    —
-                                    {{ optional($capacitacion->fecha_fin)->format('d/m/Y') ?? 'Sin fin' }}
-                                </td>
                                 <td class="px-4 py-3">
                                     <span @class([
                                         'px-2 py-1 rounded-full text-xs font-medium',
