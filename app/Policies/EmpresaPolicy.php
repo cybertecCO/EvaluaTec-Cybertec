@@ -53,16 +53,4 @@ class EmpresaPolicy
     {
         return $administrador->esGeneral();
     }
-
-    /**
-     * A diferencia del resto de campos de la empresa (nombre, nit, etc.,
-     * exclusivos del general), la configuración de correo también la puede
-     * gestionar el propio Administrador de esa empresa: es su cuenta SMTP,
-     * no un dato corporativo compartido. Un supervisor nunca puede tocarla.
-     */
-    public function gestionarCorreo(Administrador $administrador, Empresa $empresa): bool
-    {
-        return $administrador->esGeneral()
-            || ($administrador->esDeEmpresa() && $administrador->perteneceA($empresa->id));
-    }
 }

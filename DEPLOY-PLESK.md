@@ -15,7 +15,7 @@ Procedimiento concreto para desplegar EVALUA-TEC en un hosting compartido con Pl
 - **SSH y Composer en el servidor**, si el plan de hosting los ofrece (simplifica el despliegue). Si no los ofrece, se sube `vendor/` ya generado localmente (ver paso 4).
 - **Certificado SSL** (Let's Encrypt gestionado por Plesk es suficiente).
 
-**Sobre el correo**: EVALUA-TEC NO usa una sola cuenta SMTP global. Cada empresa configura su propia cuenta SMTP desde el panel admin (**Empresas → Correo**), y los diplomas/correos de resultado de los participantes de esa empresa se envían siempre desde esa cuenta — nunca desde una cuenta compartida. No hace falta pedirle a Cybertec un proveedor SMTP único antes de desplegar: cada empresa cliente trae el suyo y lo configura ella misma después del primer login. Las variables `MAIL_*` del `.env` solo quedan como configuración base de Laravel (usada si algo intentara enviar correo sin pasar por ese mecanismo) y pueden dejarse vacías.
+**Sobre el correo**: todos los correos de la plataforma (diplomas y avisos de resultado) salen de **una sola cuenta**, la de EVALUA-TEC: `evalua-tec@cybertec.com.co`, sin importar la empresa del participante. Se configura con las variables `MAIL_*` del `.env` del servidor (host `mail.cybertec.com.co`, puerto 465 con `MAIL_SCHEME=smtps`, usuario y remitente `evalua-tec@cybertec.com.co`, y su contraseña en `MAIL_PASSWORD`). Si `MAIL_HOST` queda vacío, no sale ningún correo: quedan como "fallido" en el historial y el Dashboard lo avisa, pero el resultado y el diploma del participante no se pierden.
 
 ## 2. Procedimiento de instalación
 
@@ -38,7 +38,7 @@ Procedimiento concreto para desplegar EVALUA-TEC en un hosting compartido con Pl
    ```
    Esto corre `RolPermisoSeeder` (crea los 3 roles: general/empresa/supervisor — **sin esto el selector de "Perfil" al crear un usuario aparece vacío o incompleto**) y `AdministradorInicialSeeder` (ver `database/seeders/DatabaseSeeder.php`). Los seeders de datos de ejemplo (`DatosFicticiosSeeder`, `DemostracionSeeder`, `PlantillaDiplomaSeeder`) **no** se incluyen aquí a propósito — son solo para un ambiente de prueba, nunca para producción.
 8. **Anotar el administrador inicial**: `AdministradorInicialSeeder` solo crea uno si no existe ningún administrador todavía. Revisar la salida de consola del paso anterior — si no se definió `ADMIN_INICIAL_PASSWORD` en `.env`, ahí aparece la contraseña generada (una sola vez). Iniciar sesión de inmediato y cambiarla, luego borrar `ADMIN_INICIAL_EMAIL`/`ADMIN_INICIAL_PASSWORD` del `.env` de producción.
-9. **Crear la primera empresa y configurar su correo**: desde el panel del administrador general, crear la empresa, luego entrar a **Empresas → Correo** y completar los datos SMTP reales de esa empresa (host, puerto, usuario, contraseña, cifrado, remitente). Sin esto, los diplomas y correos de resultado de esa empresa quedan marcados como "fallido" en el historial (no se pierde el resultado del participante, solo no se envía el correo — ver paso 15).
+9. **Configurar la cuenta de envío y crear la primera empresa**: en el `.env` del servidor, completar `MAIL_PASSWORD` de `evalua-tec@cybertec.com.co` (el resto de `MAIL_*` ya viene listo). Después, desde el panel del administrador general, crear la empresa. Sin la contraseña, los diplomas y correos de resultado quedan marcados como "fallido" en el historial (no se pierde el resultado del participante, solo no se envía el correo — ver paso 15).
 10. **Crear al menos una plantilla de diploma activa** (global o de la empresa, en **Plantillas de diploma**): subir una imagen de fondo y ubicar los campos (nombre, evaluación, porcentaje, código único, etc.). Sin ninguna plantilla activa configurada, la generación del diploma falla (de forma controlada: el resultado del participante se guarda igual, el diploma queda pendiente).
 11. **Permisos de archivos**: el usuario del proceso PHP del dominio necesita escritura sobre `storage/` y `bootstrap/cache/` (típicamente `chmod -R 775`, que Plesk ya asigna al crear el dominio). `storage/app/private/diplomas` y `storage/app/private/materiales` (discos `privado`/`materiales`) nunca deben tener symlink público ni quedar dentro de `public/` — el proyecto los sirve mediante rutas propias controladas, nunca por URL directa (no hace falta correr `php artisan storage:link`; de hecho, no se debe).
 12. **Activar SSL**: emitir certificado Let's Encrypt desde Plesk y activar "Redirigir siempre HTTP a HTTPS". Confirmar que `APP_URL` en `.env` usa `https://`.
@@ -53,7 +53,7 @@ Procedimiento concreto para desplegar EVALUA-TEC en un hosting compartido con Pl
     php artisan route:cache
     php artisan view:cache
     ```
-15. **Probar el flujo completo de punta a punta**: crear un participante de prueba, asignarle una capacitación con un material obligatorio y una evaluación ligada, verificar que no puede presentarla sin antes ver el material, aprobarla, y confirmar que el diploma se genera (y el correo llega, si ya se configuró el SMTP de esa empresa en el paso 9).
+15. **Probar el flujo completo de punta a punta**: crear un participante de prueba (con un correo real al que tengas acceso), asignarle una capacitación con un material obligatorio y una evaluación ligada, verificar que no puede presentarla sin antes ver el material, aprobarla, y confirmar que el diploma se genera y el correo llega desde `evalua-tec@cybertec.com.co`.
 16. **Configurar copias de seguridad** con el backup manager de Plesk (base de datos + carpeta `storage/`), con una periodicidad definida (diaria recomendada, dado que `storage/app/private/diplomas` guarda los PDFs emitidos).
 
 ## 3. Procedimiento de actualización (despliegues posteriores)
@@ -70,7 +70,7 @@ Procedimiento concreto para desplegar EVALUA-TEC en un hosting compartido con Pl
 - [ ] El *document root* apunta a `public/` (no se puede navegar a `app/` ni `.env` desde el navegador).
 - [ ] Login de administrador funciona y el administrador inicial pudo cambiar su contraseña.
 - [ ] El selector de "Perfil" al crear un usuario administrativo muestra los 3 roles (Super Admin, Administrador, Usuario avanzado) — confirma que `RolPermisoSeeder` corrió.
-- [ ] Una empresa configuró su propio correo SMTP (Empresas → Correo) y un correo de prueba (diploma o resultado) realmente llega.
+- [ ] La cuenta `evalua-tec@cybertec.com.co` está configurada en el `.env` (`MAIL_PASSWORD` incluida) y un correo de prueba (diploma o resultado) realmente llega.
 - [ ] Hay al menos una plantilla de diploma activa (global o de alguna empresa).
 - [ ] Un video de YouTube reproduce embebido sin errores de consola.
 - [ ] Un participante no puede presentar una evaluación ligada a una capacitación sin antes ver sus videos y materiales obligatorios (recibe un mensaje claro, no un error genérico).

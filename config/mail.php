@@ -35,4 +35,19 @@ return [
         'name' => env('MAIL_FROM_NAME', 'EVALUA-TEC — Cybertec SAS'),
     ],
 
+    /*
+     * Correo general de EVALUA-TEC: respaldo para las empresas que no tienen su
+     * propia cuenta SMTP (ver ServicioCorreoEmpresa). Se activa al configurar
+     * MAIL_MAILER=smtp y MAIL_HOST en el .env. El remitente se guarda aparte
+     * porque "mail.from" se sobrescribe con el de cada empresa en tiempo de
+     * ejecución (y el worker de la cola es un proceso que no se reinicia).
+     */
+    'general' => [
+        'habilitado' => env('MAIL_MAILER', 'smtp') === 'smtp' && filled(env('MAIL_HOST')),
+        'from' => [
+            'address' => env('MAIL_FROM_ADDRESS', 'no-responder@cybertec.com.co'),
+            'name' => env('MAIL_FROM_NAME', 'EVALUA-TEC — Cybertec SAS'),
+        ],
+    ],
+
 ];

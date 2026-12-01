@@ -156,13 +156,13 @@ class ImportadorParticipantes
                 $empresa = $administrador->empresa;
 
                 if (! empty($datos['empresa_nit']) && $datos['empresa_nit'] !== $empresa?->nit) {
-                    $advertencias[] = 'La columna empresa_nit se ignoró: se usó tu empresa asignada.';
+                    $advertencias[] = 'El NIT de la empresa se ignoró: se usó tu empresa asignada.';
                 }
             } else {
                 $nit = $datos['empresa_nit'] ?? '';
 
                 if ($nit === '') {
-                    $errores[] = 'Falta la columna empresa_nit.';
+                    $errores[] = 'Falta el NIT de la empresa.';
                 } else {
                     $empresa = Empresa::where('nit', $nit)->first();
 

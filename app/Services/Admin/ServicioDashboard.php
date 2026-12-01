@@ -85,27 +85,25 @@ class ServicioDashboard
         ];
     }
 
-    /** Empresas activas sin SMTP: sus diplomas y avisos no se envían. */
+    /**
+     * Cuenta de envío de EVALUA-TEC (evalua-tec@cybertec.com.co): todos los
+     * diplomas y avisos salen de ella. Si no está configurada en el .env, no
+     * sale ningún correo de la plataforma.
+     */
     private function empresasSinCorreo(): array
     {
-        $empresas = Empresa::whereIn('id', $this->idsEmpresas())->orderBy('nombre')->get()
-            ->reject->tieneCorreoConfigurado()
-            ->values();
-
-        $puedeGestionar = $empresas->isNotEmpty() && $this->administrador->can('gestionarCorreo', $empresas->first());
+        $activa = \App\Services\Correo\ServicioCorreoEmpresa::hayCorreoGeneral();
 
         return [
             'clave' => 'sin_correo',
-            'titulo' => $this->esGeneral() ? 'Empresas sin correo configurado' : 'Tu empresa no tiene correo configurado',
-            'numero' => $empresas->count(),
-            'descripcion' => 'Sin una cuenta SMTP propia, los diplomas y avisos de resultado no salen.',
-            'enlace' => $puedeGestionar ? route('admin.empresas.correo.edit', $empresas->first()) : null,
-            'accion' => 'Configurar correo',
+            'titulo' => 'La cuenta de envío de EVALUA-TEC no está configurada',
+            'numero' => $activa ? 0 : 1,
+            'ok_texto' => 'Correo de envío activo',
+            'descripcion' => 'Sin ella no se envía ningún diploma ni aviso de resultado. Se configura en el servidor (variables MAIL_* del .env).',
+            'enlace' => null,
+            'accion' => null,
             'gravedad' => 'critica',
-            'detalle' => $empresas->take(5)->map(fn (Empresa $e) => [
-                'texto' => $e->nombre,
-                'enlace' => $this->administrador->can('gestionarCorreo', $e) ? route('admin.empresas.correo.edit', $e) : null,
-            ])->all(),
+            'detalle' => [],
         ];
     }
 
@@ -135,11 +133,9 @@ class ServicioDashboard
             'descripcion' => $ultimo?->error
                 ? 'Último error: '.str($ultimo->error)->limit(110)
                 : 'Diplomas o avisos de resultado que no llegaron a su destinatario.',
-            'enlace' => $this->esGeneral() ? route('admin.empresas.index') : (
-                $this->administrador->empresa && $this->administrador->can('gestionarCorreo', $this->administrador->empresa)
-                    ? route('admin.empresas.correo.edit', $this->administrador->empresa) : null
-            ),
-            'accion' => 'Revisar configuración de correo',
+            // La causa casi siempre es la cuenta de envío del .env (ver el último error).
+            'enlace' => null,
+            'accion' => null,
             'gravedad' => 'critica',
             'detalle' => [],
         ];

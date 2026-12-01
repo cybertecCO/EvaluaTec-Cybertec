@@ -125,13 +125,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
             ->except(['destroy'])
             ->names('empresas');
 
-        // Configuración SMTP propia de la empresa: a diferencia del resto
-        // del resource, también la puede gestionar el Administrador de esa
-        // empresa (no solo el general), ver EmpresaPolicy::gestionarCorreo().
-        Route::get('empresas/{empresa}/correo', [EmpresaController::class, 'editarCorreo'])
-            ->name('empresas.correo.edit');
-        Route::put('empresas/{empresa}/correo', [EmpresaController::class, 'actualizarCorreo'])
-            ->name('empresas.correo.update');
+        // (Ya no hay configuración de correo por empresa: todos los correos
+        // salen de la cuenta de EVALUA-TEC, ver ServicioCorreoEmpresa.)
 
         Route::delete('empresas/{empresa}', [EmpresaController::class, 'destroy'])
             ->name('empresas.destroy')

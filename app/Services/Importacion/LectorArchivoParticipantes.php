@@ -71,15 +71,36 @@ class LectorArchivoParticipantes
         return $filas;
     }
 
+    /**
+     * Encabezados legibles de la plantilla (y variantes escritas a mano) → nombre
+     * técnico de la columna. Los nombres técnicos de la plantilla anterior
+     * (nombre_completo, empresa_nit, …) siguen funcionando tal cual.
+     */
+    private const ALIAS = [
+        'nombre' => 'nombre_completo', 'nombres' => 'nombre_completo', 'nombre_y_apellidos' => 'nombre_completo',
+        'nombres_y_apellidos' => 'nombre_completo',
+        'tipo_de_documento' => 'tipo_documento', 'tipo_doc' => 'tipo_documento', 'tipo' => 'tipo_documento',
+        'numero_de_documento' => 'numero_documento', 'documento' => 'numero_documento', 'cedula' => 'numero_documento',
+        'n_documento' => 'numero_documento', 'no_documento' => 'numero_documento',
+        'correo' => 'email', 'correo_electronico' => 'email', 'e_mail' => 'email',
+        'nit_de_la_empresa' => 'empresa_nit', 'nit_empresa' => 'empresa_nit', 'nit' => 'empresa_nit',
+        'areas' => 'area',
+    ];
+
     private function normalizarEncabezado(string $valor): string
     {
         $valor = mb_strtolower(trim($valor));
-        $valor = str_replace([' ', '-'], '_', $valor);
 
         // Tolerar tildes comunes en encabezados escritos a mano.
-        $reemplazos = ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ñ' => 'n'];
+        $valor = strtr($valor, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ñ' => 'n']);
 
-        return strtr($valor, $reemplazos);
+        // Quitar la marca de obligatoria (*), lo que esté entre paréntesis y signos.
+        $valor = preg_replace('/\(.*?\)/u', '', $valor);
+        $valor = str_replace(['*', '.', '°', 'º'], '', $valor);
+        $valor = preg_replace('/[\s\-\/]+/u', '_', trim($valor));
+        $valor = trim(preg_replace('/_+/', '_', $valor), '_');
+
+        return self::ALIAS[$valor] ?? $valor;
     }
 
     private function leerCsv(string $ruta): array
@@ -109,7 +130,12 @@ class LectorArchivoParticipantes
 
     private function leerHojaCalculo(string $ruta): array
     {
-        $hoja = IOFactory::load($ruta)->getActiveSheet();
+        $libro = IOFactory::load($ruta);
+
+        // La plantilla trae varias hojas (Participantes, Instrucciones, Ejemplo):
+        // siempre se lee "Participantes", aunque el archivo se haya guardado con
+        // otra hoja activa. Un archivo propio sin esa hoja se lee por su hoja activa.
+        $hoja = $libro->getSheetByName('Participantes') ?? $libro->getActiveSheet();
 
         return $hoja->toArray(null, true, true, false);
     }

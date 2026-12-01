@@ -54,7 +54,7 @@ class GenerarYEnviarDiplomaJob implements ShouldQueue
         $mailer = $servicioCorreoEmpresa->mailerPara($intento->empresaEnMomento);
 
         if (! $mailer) {
-            $historial->marcarFallido('Esta empresa no tiene el correo configurado.');
+            $historial->marcarFallido('La cuenta de envío de EVALUA-TEC no está configurada (variables MAIL_* del .env).');
 
             return;
         }

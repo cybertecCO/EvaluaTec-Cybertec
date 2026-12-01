@@ -120,49 +120,6 @@ class EmpresaController extends Controller
             ->with('exito', "Empresa \"{$nombre}\" eliminada.");
     }
 
-    /**
-     * Configuración SMTP propia de la empresa (ver ServicioCorreoEmpresa):
-     * no hay remitente global de respaldo, así que sin esto los correos de
-     * diploma y resultado no aprobado de esa empresa no se envían.
-     */
-    public function editarCorreo(Empresa $empresa): View
-    {
-        $this->authorize('gestionarCorreo', $empresa);
-
-        return view('admin.empresas.correo', ['empresa' => $empresa]);
-    }
-
-    public function actualizarCorreo(Request $request, Empresa $empresa): RedirectResponse
-    {
-        $this->authorize('gestionarCorreo', $empresa);
-
-        $datos = $request->validate([
-            'smtp_host' => ['required', 'string', 'max:255'],
-            'smtp_puerto' => ['required', 'integer', 'between:1,65535'],
-            'smtp_usuario' => ['required', 'string', 'max:255'],
-            'smtp_password' => [$empresa->smtp_password ? 'nullable' : 'required', 'string', 'max:255'],
-            'smtp_cifrado' => ['nullable', 'in:tls,ssl'],
-            'correo_remitente_nombre' => ['nullable', 'string', 'max:255'],
-            'correo_remitente_email' => ['required', 'email', 'max:255'],
-        ]);
-
-        // Un campo en blanco significa "no cambiar la contraseña actual",
-        // nunca "borrarla" — así el administrador no tiene que volver a
-        // escribirla cada vez que solo quiere corregir el host o el puerto.
-        if (blank($datos['smtp_password'])) {
-            unset($datos['smtp_password']);
-        }
-
-        $datosPrevios = $empresa->toArray();
-        $empresa->update($datos);
-
-        Auditoria::registrar('actualizar_correo', 'empresa', $empresa->id, $datosPrevios, $empresa->toArray());
-
-        return redirect()
-            ->route('admin.empresas.correo.edit', $empresa)
-            ->with('exito', 'Configuración de correo actualizada correctamente.');
-    }
-
     public function alternarEstado(Empresa $empresa): RedirectResponse
     {
         $this->authorize('update', $empresa);

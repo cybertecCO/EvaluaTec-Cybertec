@@ -44,9 +44,6 @@
                             @can('update', $empresa)
                                 <a href="{{ route('admin.empresas.edit', $empresa) }}" class="text-cybertec-blue hover:underline">Editar</a>
                             @endcan
-                            @can('gestionarCorreo', $empresa)
-                                <a href="{{ route('admin.empresas.correo.edit', $empresa) }}" class="text-cybertec-blue hover:underline">Correo</a>
-                            @endcan
                             @can('archivar', $empresa)
                                 @if ($empresa->estado !== 'archivada')
                                     <form action="{{ route('admin.empresas.archivar', $empresa) }}" method="POST" class="inline">
