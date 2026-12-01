@@ -7,6 +7,8 @@ use App\Models\Capacitacion;
 use App\Models\Evaluacion;
 use App\Models\ParticipanteMaterialProgreso;
 use App\Models\ParticipanteVideoProgreso;
+use App\Services\Participante\ServicioAvance;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
@@ -23,15 +25,17 @@ class CapacitacionController extends Controller
         // de cualquiera de ellas, agrupadas por nombre de área. Si no tiene
         // ninguna área asignada, no ve ninguna (se avisa aparte en la vista).
         $capacitaciones = Capacitacion::visiblesParaEmpresa($participante->empresa_id, $areas->pluck('id')->all(), filtrarPorArea: true)
-            ->with('area')
+            ->with(['area', 'videos', 'materiales'])
             ->orderBy('nombre')
             ->get()
-            ->filter->estaVigente();
+            ->filter->estaVigente()
+            ->values();
 
         $porArea = $capacitaciones->groupBy(fn ($c) => $c->area->nombre)->sortKeys();
 
         return view('participante.capacitaciones.index', [
             'porArea' => $porArea,
+            'avance' => app(ServicioAvance::class)->deCapacitaciones($participante, $capacitaciones),
             'tieneAreas' => $areas->isNotEmpty(),
         ]);
     }
@@ -60,7 +64,10 @@ class CapacitacionController extends Controller
         // dentro de esta vista: aquí solo se avisa si hay alguna ligada a
         // esta capacitación y visible para el participante, con un enlace
         // directo a ese panel.
-        $tieneEvaluacion = $contenidoObligatorioCompleto && Evaluacion::visiblesParaEmpresa($participante->empresa_id, $this->areaIdsDe($participante), filtrarPorArea: true)
+        // Se calcula aunque el contenido aún no esté completo: la vista muestra
+        // el botón "Ir a la evaluación" en cuanto el participante termina el
+        // último contenido obligatorio, sin recargar la página.
+        $tieneEvaluacion = Evaluacion::visiblesParaEmpresa($participante->empresa_id, $this->areaIdsDe($participante), filtrarPorArea: true)
             ->where('capacitacion_id', $capacitacion->id)
             ->exists();
 
@@ -70,6 +77,7 @@ class CapacitacionController extends Controller
             'materialesVistos' => $progresosMateriales,
             'evaluacionHabilitada' => $contenidoObligatorioCompleto,
             'tieneEvaluacion' => $tieneEvaluacion,
+            'avance' => app(ServicioAvance::class)->deCapacitaciones($participante, new EloquentCollection([$capacitacion]))[$capacitacion->id],
         ]);
     }
 

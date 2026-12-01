@@ -108,7 +108,22 @@ class IntentoController extends Controller
 
         $intento->load(['resultado', 'evaluacion', 'preguntas.respuesta', 'certificado']);
 
-        return view('participante.intentos.resultado', ['intento' => $intento]);
+        // Para ofrecer "Reintentar" en la vista: solo si no aprobó nunca y le
+        // quedan intentos (la regla real la vuelve a validar ServicioIntentos).
+        $participante = $request->user('participante');
+        $intentosDeLaEvaluacion = Intento::where('participante_id', $participante->id)
+            ->where('evaluacion_id', $intento->evaluacion_id)
+            ->with('resultado')
+            ->get();
+        $usados = $intentosDeLaEvaluacion->whereIn('estado', [Intento::ESTADO_ENTREGADO, Intento::ESTADO_VENCIDO])->count();
+        $maximo = $intento->evaluacion->intentosMaximosPara($participante->empresa_id);
+        $yaAprobo = $intentosDeLaEvaluacion->contains(fn ($i) => $i->resultado?->aprobado);
+
+        return view('participante.intentos.resultado', [
+            'intento' => $intento,
+            'intentosRestantes' => max(0, $maximo - $usados),
+            'puedeReintentar' => ! $yaAprobo && $usados < $maximo,
+        ]);
     }
 
     private function verificarPropietario(Request $request, Intento $intento): void

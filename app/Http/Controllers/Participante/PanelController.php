@@ -7,8 +7,7 @@ use App\Models\Capacitacion;
 use App\Models\Certificado;
 use App\Models\Evaluacion;
 use App\Models\Intento;
-use App\Models\ParticipanteMaterialProgreso;
-use App\Models\ParticipanteVideoProgreso;
+use App\Services\Participante\ServicioAvance;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
@@ -54,9 +53,7 @@ class PanelController extends Controller
     }
 
     /**
-     * Avance de cada capacitación vigente: cuántos contenidos obligatorios
-     * (videos confirmados con el % mínimo + materiales abiertos) ya completó.
-     * Se consulta el progreso de una sola vez para todas (sin N+1).
+     * Avance de cada capacitación vigente (ver ServicioAvance).
      */
     private function avanceCapacitaciones($participante, array $areaIds): Collection
     {
@@ -67,41 +64,9 @@ class PanelController extends Controller
             ->filter->estaVigente()
             ->values();
 
-        $progresoVideos = ParticipanteVideoProgreso::where('participante_id', $participante->id)
-            ->whereIn('video_id', $capacitaciones->flatMap->videos->pluck('id'))
-            ->get()
-            ->keyBy('video_id');
+        $avance = app(ServicioAvance::class)->deCapacitaciones($participante, $capacitaciones);
 
-        $materialesVistos = ParticipanteMaterialProgreso::where('participante_id', $participante->id)
-            ->whereIn('material_id', $capacitaciones->flatMap->materiales->pluck('id'))
-            ->whereNotNull('visto_at')
-            ->pluck('material_id');
-
-        return $capacitaciones->map(function (Capacitacion $capacitacion) use ($progresoVideos, $materialesVistos) {
-            $videos = $capacitacion->videos->where('obligatorio', true);
-            $materiales = $capacitacion->materiales->where('obligatorio', true);
-
-            $videosHechos = $videos->filter(function ($video) use ($progresoVideos) {
-                $progreso = $progresoVideos->get($video->id);
-
-                return $progreso
-                    && $progreso->confirmado
-                    && $progreso->porcentaje_maximo_reportado >= $video->porcentaje_minimo_reproduccion;
-            })->count();
-            $materialesHechos = $materiales->filter(fn ($m) => $materialesVistos->contains($m->id))->count();
-
-            $total = $videos->count() + $materiales->count();
-            $hechos = $videosHechos + $materialesHechos;
-
-            return [
-                'modelo' => $capacitacion,
-                'total' => $total,
-                'hechos' => $hechos,
-                // Sin contenido obligatorio no hay nada pendiente: cuenta como completa.
-                'porcentaje' => $total > 0 ? (int) round($hechos / $total * 100) : 100,
-                'completa' => $hechos >= $total,
-            ];
-        });
+        return $capacitaciones->map(fn (Capacitacion $c) => ['modelo' => $c] + $avance[$c->id]);
     }
 
     /**

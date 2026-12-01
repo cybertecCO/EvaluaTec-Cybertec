@@ -1,44 +1,79 @@
-@extends('layouts.participante')
+@extends('layouts.portal')
 
 @section('titulo', 'Mis capacitaciones')
 
+@php
+    $total = $porArea->flatten(1)->count();
+    $completas = $avance->where('completa', true)->count();
+@endphp
+
 @section('contenido')
-    <h1 class="text-lg font-semibold text-cybertec-acento mb-4">Mis capacitaciones</h1>
+    <header class="page-head">
+        <div>
+            <h1>Mis capacitaciones</h1>
+            <p>Mira los videos y materiales de cada capacitación para habilitar su evaluación.</p>
+        </div>
+        @if ($total > 0)
+            <div class="page-head-stat">
+                <strong>{{ $completas }}<small>/ {{ $total }}</small></strong>
+                <span>completadas</span>
+            </div>
+        @endif
+    </header>
 
     @if ($porArea->isEmpty())
-        <p class="text-sm text-gray-400 text-center py-10">
-            @if ($tieneAreas)
-                No tienes capacitaciones asignadas por ahora.
-            @else
-                Tu cuenta no tiene ningún área asignada, así que todavía no puedes ver capacitaciones. Contacta a tu administrador.
-            @endif
-        </p>
+        <section class="glass block empty-state">
+            <span class="empty-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
+            </span>
+            <h2>{{ $tieneAreas ? 'Aún no tienes capacitaciones' : 'Tu cuenta no tiene un área asignada' }}</h2>
+            <p>
+                @if ($tieneAreas)
+                    Cuando tu empresa te asigne una capacitación, aparecerá aquí.
+                @else
+                    Pídele a tu administrador que te asigne un área para ver tus capacitaciones.
+                @endif
+            </p>
+        </section>
     @else
         @foreach ($porArea as $nombreArea => $capacitaciones)
-            <div class="mb-6">
-                <h2 class="text-sm font-semibold text-cybertec-navy mb-2">
-                    {{ $nombreArea }} <span class="text-xs text-gray-400 font-normal">({{ $capacitaciones->count() }})</span>
-                </h2>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <section class="group">
+                <h2 class="group-title">{{ $nombreArea }} <span>{{ $capacitaciones->count() }}</span></h2>
+
+                <div class="course-grid">
                     @foreach ($capacitaciones as $capacitacion)
-                        <a href="{{ route('participante.capacitaciones.show', $capacitacion) }}"
-                           class="block bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden hover:border-cybertec-acento transition">
-                            <div class="aspect-video bg-gray-100 flex items-center justify-center">
+                        @php($a = $avance[$capacitacion->id])
+                        <a class="course-card glass" href="{{ route('participante.capacitaciones.show', $capacitacion) }}">
+                            <span class="course-card-cover">
                                 @if ($capacitacion->imagen_portada_path)
-                                    <img src="{{ route('capacitaciones.portada', $capacitacion) }}" alt="{{ $capacitacion->nombre }}"
-                                         class="w-full h-full object-cover">
+                                    <img src="{{ route('capacitaciones.portada', $capacitacion) }}" alt="" loading="lazy">
                                 @else
-                                    <span class="text-3xl text-gray-300">📚</span>
+                                    <span class="cover-fallback" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
+                                    </span>
                                 @endif
-                            </div>
-                            <div class="p-4">
-                                <p class="text-sm font-medium">{{ $capacitacion->nombre }}</p>
-                                <p class="text-xs text-gray-500">{{ $capacitacion->categoria ?? 'General' }}</p>
-                            </div>
+                                <span @class(['chip', 'course-card-chip', 'chip-ok' => $a['completa'], 'chip-lit' => ! $a['completa'] && $a['hechos'] > 0, 'chip-muted' => $a['hechos'] === 0 && ! $a['completa']])>
+                                    {{ $a['completa'] ? 'Completada' : ($a['hechos'] > 0 ? 'En progreso' : 'Por empezar') }}
+                                </span>
+                            </span>
+                            <span class="course-card-body">
+                                <small>{{ $capacitacion->categoria ?? 'General' }}</small>
+                                <strong>{{ $capacitacion->nombre }}</strong>
+                                <span class="course-card-meta">
+                                    <span>{{ $capacitacion->videos->count() }} {{ $capacitacion->videos->count() === 1 ? 'video' : 'videos' }}</span>
+                                    @if ($capacitacion->materiales->isNotEmpty())
+                                        <span>{{ $capacitacion->materiales->count() }} {{ $capacitacion->materiales->count() === 1 ? 'material' : 'materiales' }}</span>
+                                    @endif
+                                </span>
+                                <span class="course-card-progress">
+                                    <span class="bar"><span @class(['bar-fill', 'is-done' => $a['completa']]) style="--avance: {{ $a['porcentaje'] }}"></span></span>
+                                    <span @class(['course-pct', 'is-done' => $a['completa']])>{{ $a['porcentaje'] }}%</span>
+                                </span>
+                            </span>
                         </a>
                     @endforeach
                 </div>
-            </div>
+            </section>
         @endforeach
     @endif
 @endsection
