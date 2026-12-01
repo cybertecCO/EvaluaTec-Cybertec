@@ -47,7 +47,7 @@
 <div class="night" aria-hidden="true">
     <div class="night-sky"></div>
     <div class="night-stars">
-        @foreach (range(0, 27) as $i)
+        @foreach (range(0, 17) as $i)
             <span style="left: {{ fmod($i * 37.3 + 7, 100) }}%; top: {{ fmod($i * 23.7, 55) + 2 }}%; --t: {{ 3 + fmod($i * 0.7, 4) }}s; --d: -{{ fmod($i * 1.3, 6) }}s"></span>
         @endforeach
     </div>

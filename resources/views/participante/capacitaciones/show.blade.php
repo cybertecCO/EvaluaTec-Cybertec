@@ -127,9 +127,9 @@
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg>
                             </button>
                             @if ($material->tipo === 'foto')
-                                <img src="{{ route('participante.materiales.ver', $material) }}" alt="{{ $material->titulo }}" data-material-vista="{{ $material->id }}">
+                                <img src="{{ route('participante.materiales.ver', $material) }}" alt="{{ $material->titulo }}" loading="lazy" decoding="async" data-material-vista="{{ $material->id }}">
                             @else
-                                <iframe src="{{ route('participante.materiales.ver', $material) }}" title="{{ $material->titulo }}" data-material-vista="{{ $material->id }}"></iframe>
+                                <iframe src="{{ route('participante.materiales.ver', $material) }}" title="{{ $material->titulo }}" loading="lazy" data-material-vista="{{ $material->id }}"></iframe>
                             @endif
                         </div>
                     @else
@@ -350,18 +350,48 @@
                 });
             });
 
-            window.onYouTubeIframeAPIReady = function () {
-                VIDEOS.forEach((video) => {
-                    players[video.id] = new YT.Player('player-' + video.id, {
-                        videoId: video.youtubeId,
-                        playerVars: { rel: 0, modestbranding: 1 },
-                        events: { onReady: () => setInterval(() => reportarProgreso(video.id), 5000) },
-                    });
+            // Cada reproductor de YouTube pesa bastante: se crea solo cuando su tarjeta se
+            // acerca a la pantalla (y la API de YouTube se descarga recién con el primero).
+            function crearReproductor(video) {
+                if (players[video.id]) return;
+                players[video.id] = 'pendiente';
+                players[video.id] = new YT.Player('player-' + video.id, {
+                    videoId: video.youtubeId,
+                    playerVars: { rel: 0, modestbranding: 1 },
+                    events: {
+                        onReady: () => setInterval(() => reportarProgreso(video.id), 5000),
+                    },
                 });
-            };
+            }
+
+            let apiLista = null;
+            function cargarApiYouTube() {
+                if (apiLista) return apiLista;
+                apiLista = new Promise((resolver) => {
+                    window.onYouTubeIframeAPIReady = resolver;
+                    const s = document.createElement('script');
+                    s.src = 'https://www.youtube.com/iframe_api';
+                    document.head.append(s);
+                });
+                return apiLista;
+            }
+
+            const observador = 'IntersectionObserver' in window
+                ? new IntersectionObserver((entradas) => {
+                    entradas.forEach((entrada) => {
+                        if (!entrada.isIntersecting) return;
+                        observador.unobserve(entrada.target);
+                        const video = VIDEOS.find((v) => 'video-' + v.id === entrada.target.id);
+                        if (video) cargarApiYouTube().then(() => crearReproductor(video));
+                    });
+                }, { rootMargin: '400px 0px' })
+                : null;
+
+            VIDEOS.forEach((video) => {
+                const tarjeta = document.getElementById('video-' + video.id);
+                if (observador && tarjeta) observador.observe(tarjeta);
+                else cargarApiYouTube().then(() => crearReproductor(video));
+            });
         })();
     </script>
-    @if ($capacitacion->videos->isNotEmpty())
-        <script src="https://www.youtube.com/iframe_api"></script>
-    @endif
 @endsection
