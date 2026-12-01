@@ -70,9 +70,16 @@ class BancoPreguntasController extends Controller
         $banco->load(['preguntas.opciones', 'capacitacion']);
         $capacitaciones = $this->capacitacionesDisponibles($administrador, $banco->empresa_id);
 
+        // El Super Admin debe ver (y poder cambiar) la empresa también al
+        // editar: validarDatos() la exige para él, y sin el campo en pantalla
+        // el formulario fallaba con "El campo empresa es obligatorio".
         return view('admin.bancos-preguntas.edit', [
             'banco' => $banco,
             'capacitaciones' => $capacitaciones,
+            // Las activas + la del banco (aunque esté inactiva, para no perderla).
+            'empresas' => $administrador->esGeneral()
+                ? Empresa::query()->where(fn ($q) => $q->activas()->orWhere('id', $banco->empresa_id))->orderBy('nombre')->get()
+                : collect(),
         ]);
     }
 
@@ -114,6 +121,9 @@ class BancoPreguntasController extends Controller
                 $administrador->esGeneral() ? 'required' : 'nullable',
                 'integer', 'exists:empresas,id',
             ],
+        ], [
+            'nombre.required' => 'Ponle un nombre al banco de preguntas.',
+            'empresa_id.required' => 'Elige la empresa a la que pertenece este banco de preguntas.',
         ]);
     }
 

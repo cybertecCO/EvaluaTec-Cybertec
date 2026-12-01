@@ -122,6 +122,13 @@ class PreguntaController extends Controller
             'opciones' => ['required', 'array', 'min:2'],
             'opciones.*.texto' => ['required', 'string', 'max:500'],
             'opciones.*.es_correcta' => ['sometimes'],
+        ], [
+            'enunciado.required' => 'Falta el enunciado de la pregunta.',
+            'opciones.required' => 'La pregunta necesita al menos 2 opciones.',
+            'opciones.min' => 'La pregunta necesita al menos 2 opciones.',
+            'opciones.*.texto.required' => 'La opción :position está vacía: escríbele un texto o quítala.',
+            'opciones.*.texto.max' => 'La opción :position es demasiado larga (máximo 500 caracteres).',
+            'valor.min' => 'El valor de la pregunta debe ser de al menos 1 punto.',
         ]);
 
         if ($datos['tipo'] === Pregunta::TIPO_VERDADERO_FALSO && count($datos['opciones']) !== 2) {
