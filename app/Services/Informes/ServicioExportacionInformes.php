@@ -24,6 +24,9 @@ use ZipArchive;
  */
 class ServicioExportacionInformes
 {
+    /** Diplomas por ZIP: se generan al momento, así que se limita la cantidad. */
+    private const MAX_DIPLOMAS_ZIP = 150;
+
     private const ENCABEZADOS = [
         'Participante', 'Documento', 'Empresa', 'Evaluación', 'Capacitación',
         'Intento #', 'Correctas', 'Total preguntas', 'Porcentaje', 'Aprobado', 'Fecha de entrega',
@@ -102,7 +105,14 @@ class ServicioExportacionInformes
             ->map(fn (Resultado $r) => $r->intento->certificado)
             ->filter();
 
-        abort_if($certificados->isEmpty(), 404, 'No hay diplomas generados para los filtros seleccionados.');
+        abort_if($certificados->isEmpty(), 404, 'No hay diplomas emitidos para los filtros seleccionados.');
+
+        // Los diplomas ya no se guardan: se generan aquí al momento (cada uno
+        // tarda ~1 s). Se pone un tope para no dejar la petición colgada.
+        abort_if($certificados->count() > self::MAX_DIPLOMAS_ZIP, 422,
+            'Son '.$certificados->count().' diplomas; filtra por evaluación o por fechas para descargar como máximo '.self::MAX_DIPLOMAS_ZIP.' a la vez.');
+        @set_time_limit(600);
+        $servicioCertificados = app(\App\Services\Certificados\ServicioCertificados::class);
 
         $rutaTemporal = storage_path('app/private/temp/diplomas-'.Str::random(12).'.zip');
 
@@ -114,13 +124,9 @@ class ServicioExportacionInformes
         $zip->open($rutaTemporal, ZipArchive::CREATE | ZipArchive::OVERWRITE);
 
         foreach ($certificados as $certificado) {
-            $rutaAbsoluta = Storage::disk('privado')->path($certificado->pdf_path);
-
-            if (file_exists($rutaAbsoluta)) {
-                $participante = $certificado->intento->participante;
-                $nombreEnZip = Str::slug($participante->nombre_completo).'-'.$certificado->codigo_unico.'.pdf';
-                $zip->addFile($rutaAbsoluta, $nombreEnZip);
-            }
+            $participante = $certificado->intento->participante;
+            $nombreEnZip = Str::slug($participante->nombre_completo).'-'.$certificado->codigo_unico.'.pdf';
+            $zip->addFromString($nombreEnZip, $servicioCertificados->pdfPara($certificado));
         }
 
         $zip->close();

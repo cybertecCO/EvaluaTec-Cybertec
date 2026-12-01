@@ -15,6 +15,10 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Mail;
 
 /**
+ * Genera el diploma al momento y lo envía adjunto (no se guarda en el
+ * servidor; ver ServicioCertificados). También lo usa "Reenviármelo" del
+ * portal del participante: generarPara() reutiliza el certificado existente.
+ *
  * Se encola cuando un intento resulta aprobado (ver ServicioIntentos::
  * entregar). Corre bajo el driver de cola 'database' (sin Redis ni worker
  * permanente): en Plesk lo procesa el cron de `php artisan schedule:run`
@@ -60,7 +64,10 @@ class GenerarYEnviarDiplomaJob implements ShouldQueue
         }
 
         try {
-            Mail::mailer($mailer)->to($intento->participante->email)->send(new DiplomaMail($intento, $certificado));
+            $pdf = $servicioCertificados->pdfPara($certificado);
+            Mail::mailer($mailer)->to($intento->participante->email)->send(
+                new DiplomaMail($intento, $certificado, $pdf, $servicioCertificados->nombreArchivo($certificado))
+            );
             $historial->marcarEnviado();
         } catch (\Throwable $e) {
             $historial->marcarFallido($e->getMessage());

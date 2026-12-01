@@ -625,3 +625,7 @@ a.adm-kpi:hover { text-decoration: none; transform: translateY(-3px); border-col
 .ampliable:focus-visible { outline: 2px solid var(--violet-glow); outline-offset: 2px; }
 @media (hover: none) { .ampliable__lupa { opacity: 1; transform: none; } }
 .ampliable__lupa[hidden] { display: none; }
+
+/* El atributo hidden siempre oculta, aunque el elemento tenga una clase de
+   display de Tailwind (flex, grid…) que si no le ganaría. */
+.admin-app [hidden] { display: none !important; }

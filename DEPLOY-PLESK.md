@@ -56,13 +56,15 @@ Procedimiento concreto para desplegar EVALUA-TEC en un hosting compartido con Pl
     php artisan view:cache
     ```
 15. **Probar el flujo completo de punta a punta**: crear un participante de prueba (con un correo real al que tengas acceso), asignarle una capacitación con un material obligatorio y una evaluación ligada, verificar que no puede presentarla sin antes ver el material, aprobarla, y confirmar que el diploma se genera y el correo llega desde `evalua-tec@cybertec.com.co`.
-16. **Configurar copias de seguridad** con el backup manager de Plesk (base de datos + carpeta `storage/`), con una periodicidad definida (diaria recomendada, dado que `storage/app/private/diplomas` guarda los PDFs emitidos).
+16. **Configurar copias de seguridad** con el backup manager de Plesk (base de datos + carpeta `storage/`), con una periodicidad definida (diaria recomendada). Los diplomas en PDF **no** se guardan en el servidor: se generan al momento y se envían por correo, así que no ocupan disco.
 
 ## 3. Procedimiento de actualización (despliegues posteriores)
 
 1. Subir el código nuevo (Git deploy o SFTP) sin sobrescribir `.env` ni `storage/`.
 2. `composer install --no-dev --optimize-autoloader` (si hay Composer en servidor).
 3. `php artisan migrate --force`.
+   - **Actualización "diplomas solo por correo"** (migración `2025_01_21_000001_diplomas_solo_por_correo`): al correrla se **borran los PDF de diplomas ya guardados** en `storage/app/private/` y los diplomas pasan a generarse al momento y enviarse por correo. Los códigos y la verificación (QR) siguen funcionando. Requiere la librería nueva `chillerlan/php-qrcode` (ya está en `composer.json`/`composer.lock`): correr `composer install` o subir el `vendor/` actualizado.
+   - La carpeta `storage/fonts/` debe existir y tener permisos de escritura: el generador de PDF guarda ahí los datos de la fuente que se sube en cada plantilla de diploma (la app la crea sola si tiene permisos sobre `storage/`).
 4. `php artisan optimize:clear` seguido de `php artisan config:cache && php artisan route:cache && php artisan view:cache`.
 5. Confirmar que la tarea cron sigue apuntando a la ruta correcta si el despliegue cambió la carpeta del proyecto.
 

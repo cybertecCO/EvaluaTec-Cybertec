@@ -19,9 +19,15 @@ class DiplomaMail extends Mailable
 {
     use SerializesModels;
 
+    /**
+     * @param  string  $pdf  El diploma ya generado (binario): no se guarda en
+     *                       el servidor, viaja solo como adjunto.
+     */
     public function __construct(
         public readonly Intento $intento,
         public readonly Certificado $certificado,
+        private readonly string $pdf,
+        private readonly string $nombreArchivo = 'diploma.pdf',
     ) {
     }
 
@@ -33,7 +39,7 @@ class DiplomaMail extends Mailable
                 'intento' => $this->intento,
                 'certificado' => $this->certificado,
             ])
-            ->attachFromStorageDisk('privado', $this->certificado->pdf_path, 'diploma.pdf', [
+            ->attachData($this->pdf, $this->nombreArchivo, [
                 'mime' => 'application/pdf',
             ]);
     }

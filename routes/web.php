@@ -96,10 +96,9 @@ Route::middleware('auth:participante')->group(function () {
 
     Route::get('/panel/diplomas', [CertificadoController::class, 'index'])
         ->name('participante.certificados.index');
-    Route::get('/panel/certificados/{certificado}/descargar', [CertificadoController::class, 'descargar'])
-        ->name('participante.certificados.descargar');
-    Route::get('/panel/certificados/{certificado}/previsualizar', [CertificadoController::class, 'previsualizar'])
-        ->name('participante.certificados.previsualizar');
+    // El diploma no se descarga: se envía por correo (y se puede pedir de nuevo).
+    Route::post('/panel/certificados/{certificado}/reenviar', [CertificadoController::class, 'reenviar'])
+        ->name('participante.certificados.reenviar');
 });
 
 Route::prefix('admin')->name('admin.')->group(function () {
@@ -278,6 +277,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::get('plantillas-diploma/{plantilla}/fondo', [PlantillaDiplomaController::class, 'verFondo'])
             ->name('plantillas-diploma.fondo');
+        Route::get('plantillas-diploma/{plantilla}/fuente', [PlantillaDiplomaController::class, 'verFuente'])
+            ->name('plantillas-diploma.fuente');
 
         // Informes: cualquier administrador puede entrar, pero el propio
         // ServicioInformes restringe a un admin de empresa a la suya (ver

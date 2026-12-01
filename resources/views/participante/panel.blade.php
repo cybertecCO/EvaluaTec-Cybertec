@@ -205,7 +205,7 @@
                 </header>
 
                 @forelse ($certificados->take(3) as $certificado)
-                    <a class="diploma" href="{{ route('participante.certificados.descargar', $certificado) }}">
+                    <a class="diploma" href="{{ route('participante.certificados.index') }}">
                         <span class="diploma-seal" aria-hidden="true">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M8.5 12.5L7 21l5-2.5L17 21l-1.5-8.5"/></svg>
                         </span>
@@ -213,11 +213,11 @@
                             <strong>{{ $certificado->intento?->evaluacion?->nombre }}</strong>
                             <small>{{ $certificado->generado_at?->locale('es')->isoFormat('D MMM YYYY') }} · <span class="mono">{{ $certificado->codigo_unico }}</span></small>
                         </span>
-                        <svg class="diploma-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="Descargar"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
+                        <svg class="diploma-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="Enviado a tu correo"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
                     </a>
                 @empty
                     <div class="empty is-small">
-                        <p>Aprueba una evaluación para obtener tu primer diploma. Llega a tu correo y lo puedes descargar aquí.</p>
+                        <p>Aprueba una evaluación para obtener tu primer diploma: te llegará a tu correo.</p>
                     </div>
                 @endforelse
             </section>

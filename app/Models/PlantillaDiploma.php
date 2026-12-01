@@ -44,7 +44,14 @@ class PlantillaDiploma extends Model
         '{{fecha}}' => 'Fecha',
         '{{codigo_unico}}' => 'Código único',
         '{{url_verificacion}}' => 'URL de verificación',
+        self::TOKEN_QR => 'Código QR de verificación',
     ];
+
+    /**
+     * No es texto: se dibuja como un código QR real (único por diploma) que
+     * lleva a su página de verificación. Su "tamaño" es el lado en px.
+     */
+    public const TOKEN_QR = '{{qr_verificacion}}';
 
     public function empresa(): BelongsTo
     {
@@ -79,6 +86,18 @@ class PlantillaDiploma extends Model
     public function imagenFondoPath(): ?string
     {
         return $this->html_o_config['imagen_fondo_path'] ?? null;
+    }
+
+    /** Archivo .ttf de la tipografía del diploma (disco public); null = fuente por defecto. */
+    public function fuentePath(): ?string
+    {
+        return $this->html_o_config['fuente_path'] ?? null;
+    }
+
+    /** Nombre original del archivo de fuente subido, para mostrarlo en el formulario. */
+    public function fuenteNombre(): ?string
+    {
+        return $this->html_o_config['fuente_nombre'] ?? null;
     }
 
     /**

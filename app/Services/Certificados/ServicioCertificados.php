@@ -6,11 +6,16 @@ use App\Models\Certificado;
 use App\Models\Intento;
 use App\Models\PlantillaDiploma;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
+ * El diploma NO se guarda en el servidor: se registra el certificado (código
+ * único y token de verificación, que pesan casi nada) y el PDF se genera al
+ * momento cada vez que hace falta —para adjuntarlo al correo de aprobación o
+ * cuando el participante pide que se lo reenvíen—. Con cientos de
+ * participantes por capacitación, guardar cada PDF llenaba el disco.
+ *
  * Genera el PDF del diploma con Dompdf (pura PHP, sin Chromium/wkhtmltopdf:
  * requisito de hosting Plesk sin permisos de sistema, ver
  * docs/ARQUITECTURA.md) a partir de una plantilla configurable con
@@ -54,34 +59,22 @@ class ServicioCertificados
             throw new RuntimeException('No hay ninguna plantilla de diploma activa configurada (ni global ni de la empresa).');
         }
 
-        $codigo = $this->generarCodigoUnico();
-        $token = Str::random(48);
-
-        $html = $this->renderizarHtml($plantilla, $intento, $codigo, $token);
-
-        $pdf = Pdf::loadHTML($html)->setPaper('letter', $plantilla->orientacion());
-
-        $nombreArchivo = "{$intento->id}-{$codigo}.pdf";
-        Storage::disk('privado')->put($nombreArchivo, $pdf->output());
-
         return Certificado::create([
             'intento_id' => $intento->id,
             'plantilla_id_usada' => $plantilla->id,
-            'codigo_unico' => $codigo,
-            'pdf_path' => $nombreArchivo,
-            'token_publico' => $token,
+            'codigo_unico' => $this->generarCodigoUnico(),
+            'pdf_path' => null,
+            'token_publico' => Str::random(48),
             'generado_at' => now(),
         ]);
     }
 
     /**
-     * Vuelve a renderizar el PDF de un certificado ya emitido con la
-     * plantilla actualmente activa, sobrescribiendo el archivo en el mismo
-     * pdf_path. A propósito NO cambia codigo_unico ni token_publico (los
-     * enlaces de descarga y de verificación pública ya compartidos/enviados
-     * por correo deben seguir funcionando).
+     * PDF del diploma (binario), generado al momento con la plantilla activa.
+     * El código único y el token no cambian: el QR y los enlaces de
+     * verificación ya enviados siguen funcionando.
      */
-    public function regenerarPdf(Certificado $certificado): void
+    public function pdfPara(Certificado $certificado): string
     {
         $intento = $certificado->intento()->with(['participante', 'evaluacion.capacitacion', 'resultado', 'empresaEnMomento'])->firstOrFail();
 
@@ -93,11 +86,19 @@ class ServicioCertificados
 
         $html = $this->renderizarHtml($plantilla, $intento, $certificado->codigo_unico, $certificado->token_publico);
 
-        $pdf = Pdf::loadHTML($html)->setPaper('letter', $plantilla->orientacion());
+        if ($certificado->plantilla_id_usada !== $plantilla->id) {
+            $certificado->update(['plantilla_id_usada' => $plantilla->id]);
+        }
 
-        Storage::disk('privado')->put($certificado->pdf_path, $pdf->output());
+        return Pdf::loadHTML($html)->setPaper('letter', $plantilla->orientacion())->output();
+    }
 
-        $certificado->update(['plantilla_id_usada' => $plantilla->id]);
+    /** Nombre de archivo del adjunto: "diploma-juan-perez-EVT-XXXX.pdf". */
+    public function nombreArchivo(Certificado $certificado): string
+    {
+        $nombre = Str::slug($certificado->intento?->participante?->nombre_completo ?? 'participante');
+
+        return "diploma-{$nombre}-{$certificado->codigo_unico}.pdf";
     }
 
     private function generarCodigoUnico(): string

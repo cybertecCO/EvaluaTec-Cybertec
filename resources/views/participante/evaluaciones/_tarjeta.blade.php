@@ -92,16 +92,16 @@
                 <a href="{{ route('participante.capacitaciones.show', $evaluacion->capacitacion) }}">{{ $evaluacion->capacitacion->nombre }}</a>.
             </p>
         @elseif ($aprobada && ! $intentoAprobado->certificado)
-            <p class="eval-note">Tu diploma se está generando; estará listo en unos minutos.</p>
+            <p class="eval-note">Tu diploma te llegará al correo en unos minutos.</p>
         @endif
     </div>
 
     <div class="eval-action">
         @if ($aprobada)
             @if ($intentoAprobado->certificado)
-                <a class="btn btn-ghost btn-pill" href="{{ route('participante.certificados.descargar', $intentoAprobado->certificado) }}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
-                    Diploma
+                <a class="btn btn-ghost btn-pill" href="{{ route('participante.certificados.index') }}" title="Tu diploma se envió a tu correo">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+                    Diploma enviado
                 </a>
             @endif
             <a class="link-quiet" href="{{ route('participante.intentos.resultado', $intentoAprobado) }}">Ver resultado</a>

@@ -902,3 +902,10 @@ body { min-height: 100vh; background: transparent; overflow-x: clip; }
 .eval-deadline.is-soon svg, .eval-deadline.is-soon strong { color: var(--warning); }
 .eval-deadline.is-over { color: #ff97a7; }
 .eval-deadline.is-over svg { color: var(--danger); }
+
+/* Diploma enviado por correo (resultado del intento y Mis diplomas). */
+.result-mail { display: flex; align-items: flex-start; gap: 10px; width: 100%; margin: 0 0 4px; font-size: 0.92rem; color: var(--text-muted); }
+.result-mail svg { flex: none; width: 20px; height: 20px; margin-top: 1px; color: #4ade80; }
+.result-mail strong { color: var(--text); word-break: break-all; }
+.form-reenviar { display: inline-flex; margin: 0; }
+.form-reenviar .btn svg { width: 17px; height: 17px; }

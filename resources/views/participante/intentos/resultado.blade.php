@@ -84,17 +84,13 @@
 
             <div class="result-actions">
                 @if ($aprobado)
+                    <p class="result-mail">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+                        <span>Te enviamos tu diploma a <strong>{{ $intento->participante->email }}</strong>. Llega en unos minutos; si no lo ves, revisa la carpeta de spam.</span>
+                    </p>
                     @if ($intento->certificado)
-                        <a class="btn btn-primary btn-glow" href="{{ route('participante.certificados.descargar', $intento->certificado) }}">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
-                            Descargar diploma
-                        </a>
+                        @include('participante.certificados._reenviar', ['certificado' => $intento->certificado, 'texto' => '¿No te llegó? Reenviármelo'])
                         <span class="result-code">Código <span class="mono">{{ $intento->certificado->codigo_unico }}</span></span>
-                    @else
-                        <span class="generating">
-                            <span class="spinner" aria-hidden="true"></span>
-                            Tu diploma se está generando; en unos minutos estará en <a href="{{ route('participante.certificados.index') }}">Mis diplomas</a>.
-                        </span>
                     @endif
                 @elseif ($puedeReintentar)
                     @if ($evaluacion->capacitacion_id)

@@ -6,7 +6,7 @@
     <header class="page-head">
         <div>
             <h1>Mis diplomas</h1>
-            <p>Cada diploma tiene un código único que cualquiera puede verificar en línea.</p>
+            <p>Tus diplomas llegan a tu correo <strong>{{ auth('participante')->user()->email }}</strong>. Cada uno tiene un código único que cualquiera puede verificar en línea.</p>
         </div>
         @if ($certificados->isNotEmpty())
             <div class="page-head-stat">
@@ -22,7 +22,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M8.5 12.5L7 21l5-2.5L17 21l-1.5-8.5"/></svg>
             </span>
             <h2>Aún no tienes diplomas</h2>
-            <p>Aprueba una evaluación para obtener el primero. También te llegará por correo.</p>
+            <p>Aprueba una evaluación para obtener el primero: te llegará a tu correo.</p>
             <a class="btn btn-primary btn-glow" href="{{ route('participante.evaluaciones.index') }}">Ver mis evaluaciones</a>
         </section>
     @else
@@ -42,7 +42,7 @@
 
                     <div class="diploma-info">
                         <h2>{{ $evaluacion->nombre }}</h2>
-                        <p>Emitido el {{ $certificado->generado_at?->locale('es')->isoFormat('D [de] MMMM [de] YYYY') }}</p>
+                        <p>Emitido el {{ $certificado->generado_at?->locale('es')->isoFormat('D [de] MMMM [de] YYYY') }} · enviado a tu correo</p>
                         <button type="button" class="code-chip" data-copiar="{{ $certificado->codigo_unico }}" title="Copiar código">
                             <span class="mono">{{ $certificado->codigo_unico }}</span>
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg>
@@ -51,11 +51,7 @@
                     </div>
 
                     <div class="diploma-actions">
-                        <a class="btn btn-primary btn-glow" href="{{ route('participante.certificados.descargar', $certificado) }}">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
-                            Descargar PDF
-                        </a>
-                        <a class="btn btn-ghost btn-pill" href="{{ route('participante.certificados.previsualizar', $certificado) }}" target="_blank" rel="noopener">Ver</a>
+                        @include('participante.certificados._reenviar', ['certificado' => $certificado, 'clase' => 'btn btn-primary btn-glow', 'texto' => 'Reenviármelo al correo'])
                         @if ($certificado->token_publico)
                             <a class="btn btn-ghost btn-pill" href="{{ route('diplomas.verificar', $certificado->token_publico) }}" target="_blank" rel="noopener">Verificar</a>
                         @endif

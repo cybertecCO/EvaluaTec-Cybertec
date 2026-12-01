@@ -6,12 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Auditoria;
 use App\Models\Empresa;
 use App\Models\PlantillaDiploma;
+use App\Services\Certificados\ServicioRecursosPlantilla;
 use App\Services\Certificados\ServicioRenderizadorPlantilla;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -22,8 +24,10 @@ use Illuminate\View\View;
  */
 class PlantillaDiplomaController extends Controller
 {
-    public function __construct(private readonly ServicioRenderizadorPlantilla $servicioRenderizador)
-    {
+    public function __construct(
+        private readonly ServicioRenderizadorPlantilla $servicioRenderizador,
+        private readonly ServicioRecursosPlantilla $recursos,
+    ) {
     }
 
     public function index(Request $request): View
@@ -131,6 +135,7 @@ class PlantillaDiplomaController extends Controller
             : null;
 
         $rutaImagenAnterior = $plantilla->imagenFondoPath();
+        $rutaFuenteAnterior = $plantilla->fuentePath();
 
         $plantilla->update([
             'empresa_id' => $empresaId,
@@ -144,6 +149,9 @@ class PlantillaDiplomaController extends Controller
         // huérfanos en el disco.
         if ($rutaImagenAnterior && $rutaImagenAnterior !== $plantilla->imagenFondoPath()) {
             Storage::disk('public')->delete($rutaImagenAnterior);
+        }
+        if ($rutaFuenteAnterior && $rutaFuenteAnterior !== $plantilla->fuentePath()) {
+            Storage::disk('public')->delete($rutaFuenteAnterior);
         }
 
         Auditoria::registrar('actualizar', 'plantilla_diploma', $plantilla->id, $datosPrevios, $plantilla->toArray());
@@ -166,6 +174,16 @@ class PlantillaDiplomaController extends Controller
         abort_unless($plantilla->imagenFondoPath(), 404);
 
         return Storage::disk('public')->response($plantilla->imagenFondoPath());
+    }
+
+    /** Sirve la fuente del diploma para que el editor muestre los campos con ella. */
+    public function verFuente(PlantillaDiploma $plantilla): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $this->authorize('view', $plantilla);
+
+        abort_unless($plantilla->fuentePath(), 404);
+
+        return Storage::disk('public')->response($plantilla->fuentePath(), null, ['Content-Type' => 'font/ttf']);
     }
 
     /**
@@ -197,24 +215,49 @@ class PlantillaDiplomaController extends Controller
         ];
 
         $imagenDataUri = null;
+        $plantillaExistente = $request->filled('plantilla_id') ? PlantillaDiploma::find($request->integer('plantilla_id')) : null;
+        if ($plantillaExistente) {
+            $this->authorize('view', $plantillaExistente);
+        }
 
         if ($request->hasFile('imagen_fondo')) {
-            $archivo = $request->file('imagen_fondo');
-            $imagenDataUri = 'data:'.$archivo->getMimeType().';base64,'.base64_encode(file_get_contents($archivo->getRealPath()));
-        } elseif ($request->filled('plantilla_id')) {
-            $plantillaExistente = PlantillaDiploma::find($request->integer('plantilla_id'));
-            $rutaExistente = $plantillaExistente?->imagenFondoPath();
-            $imagenDataUri = $rutaExistente ? $this->servicioRenderizador->imagenComoDataUri($rutaExistente) : null;
+            // Se optimiza igual que al guardar, para que la muestra sea fiel.
+            $imagenDataUri = $this->recursos->fondoComoDataUri($request->file('imagen_fondo'));
+        } elseif ($rutaExistente = $plantillaExistente?->imagenFondoPath()) {
+            $imagenDataUri = $this->servicioRenderizador->imagenComoDataUri($rutaExistente);
         }
 
         abort_unless($imagenDataUri, 422, 'Sube una imagen de fondo (o guarda la plantilla primero) para poder previsualizarla.');
 
+        // Fuente: la recién elegida (copiada a storage: Dompdf solo lee archivos
+        // dentro del proyecto) o la ya guardada de la plantilla.
+        $fuenteTemporal = null;
+        $rutaFuente = null;
+        if ($request->hasFile('fuente')) {
+            $this->recursos->validarFuente($request->file('fuente'));
+            $fuenteTemporal = storage_path('app/private/temp/fuente-'.Str::random(12).'.ttf');
+            @mkdir(dirname($fuenteTemporal), 0755, true);
+            copy($request->file('fuente')->getRealPath(), $fuenteTemporal);
+            $rutaFuente = $fuenteTemporal;
+        } elseif (! $request->boolean('quitar_fuente') && ($guardada = $plantillaExistente?->fuentePath())) {
+            $rutaFuente = Storage::disk('public')->path($guardada);
+        }
+
         $campos = json_decode((string) $request->input('campos_json', '[]'), true) ?: [];
-        $html = $this->servicioRenderizador->renderizarImagen($imagenDataUri, $orientacion, $campos, $reemplazos);
 
-        $pdf = Pdf::loadHTML($html)->setPaper('letter', $orientacion);
+        try {
+            $html = $this->servicioRenderizador->renderizarImagen($imagenDataUri, $orientacion, $campos, $reemplazos, $rutaFuente);
+            $salida = Pdf::loadHTML($html)->setPaper('letter', $orientacion)->output();
+        } finally {
+            if ($fuenteTemporal) {
+                @unlink($fuenteTemporal);
+            }
+        }
 
-        return $pdf->stream('vista-previa-diploma.pdf');
+        return response($salida, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="vista-previa-diploma.pdf"',
+        ]);
     }
 
     private function resolverEmpresaId(Request $request, ?int $empresaIdSolicitada): ?int
@@ -241,8 +284,19 @@ class PlantillaDiplomaController extends Controller
         ]);
 
         $request->validate([
-            'imagen_fondo' => [$plantilla?->imagenFondoPath() ? 'nullable' : 'required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'imagen_fondo' => [$plantilla?->imagenFondoPath() ? 'nullable' : 'required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:15360'],
+            'fuente' => ['nullable', 'file', 'max:5120'],
+        ], [
+            'imagen_fondo.required' => 'Sube la imagen de fondo del diploma.',
+            'imagen_fondo.max' => 'La imagen de fondo pesa más de 15 MB.',
+            'imagen_fondo.image' => 'La imagen de fondo debe ser JPG, PNG o WEBP.',
+            'imagen_fondo.mimes' => 'La imagen de fondo debe ser JPG, PNG o WEBP.',
+            'fuente.max' => 'El archivo de la fuente pesa más de 5 MB.',
         ]);
+
+        if ($request->hasFile('fuente')) {
+            $this->recursos->validarFuente($request->file('fuente'));
+        }
 
         $datos['campos'] = $this->validarCampos($request);
 
@@ -271,7 +325,9 @@ class PlantillaDiplomaController extends Controller
                 'token' => $campo['token'],
                 'top' => max(0.0, min(100.0, (float) ($campo['top'] ?? 50))),
                 'left' => max(0.0, min(100.0, (float) ($campo['left'] ?? 50))),
-                'tamano' => max(8, min(96, (int) ($campo['tamano'] ?? 24))),
+                'tamano' => $campo['token'] === PlantillaDiploma::TOKEN_QR
+                    ? max(40, min(300, (int) ($campo['tamano'] ?? 90)))
+                    : max(8, min(96, (int) ($campo['tamano'] ?? 24))),
                 'color' => preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($campo['color'] ?? '')) ? $campo['color'] : '#000000',
                 'negrita' => (bool) ($campo['negrita'] ?? false),
                 'alineacion' => in_array($campo['alineacion'] ?? 'center', ['left', 'center', 'right'], true) ? $campo['alineacion'] : 'center',
@@ -280,16 +336,28 @@ class PlantillaDiplomaController extends Controller
     }
 
     /**
-     * @return array{orientacion: string, modo: string, imagen_fondo_path: ?string, campos: array}
+     * @return array{orientacion: string, modo: string, imagen_fondo_path: ?string, fuente_path: ?string, fuente_nombre: ?string, campos: array}
      */
     private function construirConfiguracion(Request $request, array $datos, ?PlantillaDiploma $plantilla = null): array
     {
+        if ($request->hasFile('fuente')) {
+            $fuentePath = $this->recursos->guardarFuente($request->file('fuente'));
+            $fuenteNombre = $request->file('fuente')->getClientOriginalName();
+        } elseif ($request->boolean('quitar_fuente')) {
+            $fuentePath = $fuenteNombre = null;
+        } else {
+            $fuentePath = $plantilla?->fuentePath();
+            $fuenteNombre = $plantilla?->fuenteNombre();
+        }
+
         return [
             'orientacion' => $datos['orientacion'],
             'modo' => PlantillaDiploma::MODO_IMAGEN,
             'imagen_fondo_path' => $request->hasFile('imagen_fondo')
-                ? $request->file('imagen_fondo')->store('fondos-plantillas-diploma', 'public')
+                ? $this->recursos->guardarFondo($request->file('imagen_fondo'))
                 : $plantilla?->imagenFondoPath(),
+            'fuente_path' => $fuentePath,
+            'fuente_nombre' => $fuenteNombre,
             'campos' => $datos['campos'],
         ];
     }
