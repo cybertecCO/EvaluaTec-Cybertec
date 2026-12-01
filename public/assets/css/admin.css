@@ -477,3 +477,43 @@ a.adm-kpi:hover { text-decoration: none; transform: translateY(-3px); border-col
 
 /* Etiquetas de estado ("No aprobado", "Activo"…) siempre en una sola línea. */
 .admin-app span.rounded-full { white-space: nowrap; }
+
+/* ===================== Scroll del menú lateral ===================== */
+/* Barra fina y casi invisible (sin flechas ni carril gris); se ilumina al pasar el
+   mouse por el menú. Un desvanecido abajo indica que hay más opciones. */
+.side-nav {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 28px), transparent);
+  padding-bottom: 20px;
+  transition: scrollbar-color 300ms;
+}
+.side:hover .side-nav { scrollbar-color: rgba(165, 133, 255, 0.35) transparent; }
+.side-nav::-webkit-scrollbar { width: 6px; }
+.side-nav::-webkit-scrollbar-track { background: transparent; }
+.side-nav::-webkit-scrollbar-button { display: none; height: 0; }
+.side-nav::-webkit-scrollbar-thumb { border-radius: 6px; background: transparent; }
+.side:hover .side-nav::-webkit-scrollbar-thumb { background: rgba(165, 133, 255, 0.35); }
+.side-nav::-webkit-scrollbar-thumb:hover { background: rgba(165, 133, 255, 0.6); }
+
+/* Pantallas bajitas: menú más compacto para que casi nunca necesite scroll. */
+@media (max-height: 860px) {
+  .side { padding-top: 16px; }
+  .side-label { margin-bottom: 12px; }
+  .side-section { margin: 10px 12px 4px; }
+  .side-nav a { padding: 7px 12px; }
+}
+
+/* Portátiles con poca altura (≈ 768 px de pantalla): se ocultan los textos
+   secundarios del menú para que todas las opciones quepan sin scroll. */
+@media (max-height: 760px) {
+  .side { top: 10px; height: calc(100vh - 20px); margin-top: 10px; margin-bottom: 10px; padding: 14px 12px 12px; }
+  .side-label, .side-foot { display: none; }
+  .brand { margin-bottom: 8px; }
+  .side-section { margin: 8px 12px 2px; font-size: 0.68rem; }
+  .side-nav a { padding: 6px 12px; font-size: 0.92rem; }
+  .side-nav svg { width: 17px; height: 17px; }
+  .side-user { padding: 8px; }
+  .avatar { width: 34px; height: 34px; }
+}
