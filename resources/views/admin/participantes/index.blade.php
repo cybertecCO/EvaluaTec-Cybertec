@@ -38,8 +38,18 @@
                 </select>
             </div>
         @endif
+        @if (request()->boolean('sin_area'))
+            <input type="hidden" name="sin_area" value="1">
+        @endif
         <button type="submit" class="text-sm bg-gray-100 hover:bg-gray-200 px-4 py-2 rounded-md">Filtrar</button>
     </form>
+
+    @if (request()->boolean('sin_area'))
+        <div class="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 text-sm">
+            <span>Mostrando solo participantes <strong>sin área asignada</strong>: no ven ninguna capacitación hasta que se les asigne una.</span>
+            <a href="{{ route('admin.participantes.index', request()->except('sin_area', 'page')) }}" class="underline">Quitar filtro</a>
+        </div>
+    @endif
 
     <div class="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
         <table class="w-full text-sm">

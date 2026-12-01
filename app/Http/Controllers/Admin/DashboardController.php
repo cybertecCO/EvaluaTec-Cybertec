@@ -10,6 +10,7 @@ use App\Models\Empresa;
 use App\Models\Evaluacion;
 use App\Models\Participante;
 use App\Models\Resultado;
+use App\Services\Admin\ServicioDashboard;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -78,7 +79,15 @@ class DashboardController extends Controller
         // fila) en vez de un único acumulado global.
         $resumenPorEmpresa = $esGeneral ? $this->resumenPorEmpresa() : collect();
 
+        // "Requiere atención" y embudo de participantes (ver ServicioDashboard):
+        // también limitados a la empresa del administrador si no es el general.
+        $servicio = new ServicioDashboard($administrador);
+        $alertas = $servicio->alertas();
+        $embudo = $servicio->embudo();
+
         return view('admin.dashboard', compact(
+            'alertas',
+            'embudo',
             'esGeneral',
             'totalEmpresas',
             'totalParticipantes',

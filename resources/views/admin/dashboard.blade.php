@@ -51,6 +51,80 @@
         </div>
     </section>
 
+    {{-- ============ Requiere atención ============ --}}
+    @php
+        $pendientes = collect($alertas)->where('numero', '>', 0)->values();
+        $enOrden = collect($alertas)->where('numero', 0)->values();
+        $gravedad = [
+            'critica' => ['Crítico', 'is-critical', '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17h.01"/>'],
+            'alta' => ['Importante', 'is-high', '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16h.01"/>'],
+            'media' => ['Revisar', 'is-medium', '<circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 1.5"/>'],
+        ];
+    @endphp
+    <section class="adm-attention" aria-labelledby="titulo-atencion">
+        <header class="adm-card-head">
+            <h2 id="titulo-atencion">Requiere atención</h2>
+            <span>{{ $pendientes->isEmpty() ? 'Todo en orden' : $pendientes->count().' '.($pendientes->count() === 1 ? 'asunto pendiente' : 'asuntos pendientes') }}</span>
+        </header>
+
+        @foreach ($pendientes as $alerta)
+            @php
+                [$etiqueta, $clase, $iconoGravedad] = $gravedad[$alerta['gravedad']];
+            @endphp
+            <article class="adm-alert {{ $clase }}">
+                <span class="adm-alert-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">{!! $iconoGravedad !!}</svg></span>
+                <strong class="adm-alert-num">{{ $numero($alerta['numero']) }}</strong>
+                <div class="adm-alert-body">
+                    <div class="adm-alert-title">
+                        <h3>{{ $alerta['titulo'] }}</h3>
+                        <span class="adm-alert-tag">{{ $etiqueta }}</span>
+                    </div>
+                    <p>{{ $alerta['descripcion'] }}</p>
+                    @if (! empty($alerta['detalle']))
+                        <ul class="adm-alert-detail">
+                            @foreach ($alerta['detalle'] as $item)
+                                <li>
+                                    @if ($item['enlace'])
+                                        <a href="{{ $item['enlace'] }}">{{ $item['texto'] }}</a>
+                                    @else
+                                        {{ $item['texto'] }}
+                                    @endif
+                                </li>
+                            @endforeach
+                            @if ($alerta['numero'] > count($alerta['detalle']))
+                                <li class="adm-alert-more">y {{ $alerta['numero'] - count($alerta['detalle']) }} más</li>
+                            @endif
+                        </ul>
+                    @endif
+                </div>
+                @if ($alerta['enlace'])
+                    <a class="adm-btn" href="{{ $alerta['enlace'] }}">
+                        {{ $alerta['accion'] }}
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                    </a>
+                @endif
+            </article>
+        @endforeach
+
+        @if ($enOrden->isNotEmpty())
+            <div class="adm-ok-row">
+                @foreach ($enOrden as $alerta)
+                    <span class="adm-ok">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4 4 10-10"/></svg>
+                        {{ match ($alerta['clave']) {
+                            'sin_area' => 'Todos tienen área',
+                            'sin_correo' => 'Correo configurado',
+                            'correos_fallidos' => 'Sin correos fallidos',
+                            'intentos_agotados' => 'Nadie agotó sus intentos',
+                            'cierres' => 'Sin cierres esta semana',
+                            default => $alerta['titulo'],
+                        } }}
+                    </span>
+                @endforeach
+            </div>
+        @endif
+    </section>
+
     {{-- ============ Indicadores ============ --}}
     <section class="adm-kpis" aria-label="Indicadores">
         @if ($esGeneral)
@@ -87,7 +161,53 @@
         </a>
     </section>
 
-    <div class="adm-grid">
+    @php
+        $base = max(1, $embudo[0]['numero']);
+    @endphp
+    <div class="adm-grid is-funnel">
+        {{-- ============ Embudo de participantes ============
+             Barras horizontales de un solo tono (es magnitud, no identidad), ancho
+             relativo a la primera etapa; entre etapas, cuántos no avanzaron. --}}
+        <section class="adm-card" aria-labelledby="titulo-embudo">
+            <header class="adm-card-head">
+                <h2 id="titulo-embudo">Embudo de participantes</h2>
+                <span>Porcentajes sobre los participantes asignados</span>
+            </header>
+
+            @if ($embudo[0]['numero'] === 0)
+                <p class="adm-empty">Todavía no hay participantes con capacitaciones disponibles. Publica una capacitación y asígnala a un área para empezar a ver el embudo.</p>
+            @else
+                <ol class="adm-funnel">
+                    @foreach ($embudo as $etapa)
+                        @php($pctBase = round($etapa['numero'] / $base * 100))
+                        @if (! $loop->first)
+                            @php($anterior = $embudo[$loop->index - 1]['numero'])
+                            @php($perdidos = $anterior - $etapa['numero'])
+                            {{-- Solo se muestra la caída cuando la etapa baja (Presentaron puede
+                                 superar a Completaron: hay evaluaciones sin capacitación). --}}
+                            <li class="adm-funnel-drop">
+                                @if ($perdidos > 0)
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+                                    {{ $numero($perdidos) }} no avanzaron ({{ $anterior > 0 ? round($perdidos / $anterior * 100) : 0 }}%)
+                                @endif
+                            </li>
+                        @endif
+                        <li class="adm-funnel-step" title="{{ $etapa['titulo'] }}: {{ $numero($etapa['numero']) }} ({{ $pctBase }}% de los asignados)">
+                            <span class="adm-funnel-name">
+                                <strong>{{ $etapa['titulo'] }}</strong>
+                                <small>{{ $etapa['ayuda'] }}</small>
+                            </span>
+                            <span class="adm-funnel-bar" aria-hidden="true"><span style="--valor: {{ $pctBase }}"></span></span>
+                            <span class="adm-funnel-value">
+                                <strong>{{ $numero($etapa['numero']) }}</strong>
+                                <small>{{ $pctBase }}%</small>
+                            </span>
+                        </li>
+                    @endforeach
+                </ol>
+            @endif
+        </section>
+
         {{-- ============ Tasa de aprobación: cifra principal + medidor ============ --}}
         <section class="adm-card" aria-labelledby="titulo-aprobacion">
             <header class="adm-card-head">
@@ -109,8 +229,10 @@
                 <p class="adm-empty">Aún no hay intentos entregados. Cuando los participantes presenten evaluaciones, verás aquí su tasa de aprobación.</p>
             @endif
         </section>
+    </div>
 
-        {{-- ============ Últimos diplomas ============ --}}
+    {{-- ============ Últimos diplomas ============ --}}
+    <div class="adm-grid is-single">
         <section class="adm-card" aria-labelledby="titulo-diplomas">
             <header class="adm-card-head">
                 <h2 id="titulo-diplomas">Últimos diplomas emitidos</h2>

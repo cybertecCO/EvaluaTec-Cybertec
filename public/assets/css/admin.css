@@ -517,3 +517,85 @@ a.adm-kpi:hover { text-decoration: none; transform: translateY(-3px); border-col
   .side-user { padding: 8px; }
   .avatar { width: 34px; height: 34px; }
 }
+
+/* ===================== Dashboard: Requiere atención ===================== */
+
+.adm-attention { margin-top: 18px; padding: 20px 22px; border: 1px solid var(--glass-line); border-radius: 22px; background: var(--glass); }
+.adm-alert {
+  --tono: #a585ff;
+  --tono-suave: rgba(124, 77, 255, 0.14);
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 16px;
+  border: 1px solid rgba(196, 184, 255, 0.1);
+  border-left: 3px solid var(--tono);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.adm-alert + .adm-alert { margin-top: 10px; }
+.adm-alert.is-critical { --tono: #ff6b81; --tono-suave: rgba(255, 107, 129, 0.14); }
+.adm-alert.is-high { --tono: #ffc25c; --tono-suave: rgba(255, 194, 92, 0.14); }
+.adm-alert.is-medium { --tono: #a585ff; --tono-suave: rgba(124, 77, 255, 0.14); }
+.adm-alert-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--tono-suave); color: var(--tono); }
+.adm-alert-icon svg { width: 20px; height: 20px; }
+.adm-alert-num { min-width: 44px; font-size: 1.8rem; font-weight: 800; font-stretch: 112%; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; }
+.adm-alert-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.adm-alert-title h3 { font-size: 0.98rem; font-weight: 700; }
+.adm-alert-tag { padding: 1px 8px; border-radius: 999px; background: var(--tono-suave); color: var(--tono); font-size: 0.7rem; font-weight: 700; }
+.adm-alert-body p { margin-top: 3px; font-size: 0.84rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.adm-alert-detail { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.adm-alert-detail li { padding: 3px 10px; border: 1px solid rgba(196, 184, 255, 0.12); border-radius: 999px; font-size: 0.78rem; color: var(--text-muted); }
+.adm-alert-detail a { color: #c4d3ff; }
+.adm-alert-detail a:hover { color: #fff; }
+.adm-alert-more { border-style: dashed !important; }
+
+.adm-ok-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.adm-ok { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: var(--success-soft); color: var(--success); font-size: 0.8rem; font-weight: 620; }
+.adm-ok svg { width: 14px; height: 14px; }
+
+/* ===================== Dashboard: embudo ===================== */
+
+.adm-grid.is-funnel { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+.adm-grid.is-single { grid-template-columns: minmax(0, 1fr); }
+
+.adm-funnel { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.adm-funnel-step {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.9fr) minmax(0, 1.6fr) 64px;
+  gap: 14px;
+  align-items: center;
+  padding: 6px 8px;
+  margin: 0 -8px;
+  border-radius: 10px;
+  transition: background var(--speed);
+}
+.adm-funnel-step:hover { background: rgba(124, 77, 255, 0.06); }
+.adm-funnel-name { display: grid; line-height: 1.25; min-width: 0; }
+.adm-funnel-name strong { font-size: 0.9rem; font-weight: 650; }
+.adm-funnel-name small { font-size: 0.74rem; color: var(--text-faint); }
+/* Barra fina, extremo redondeado, anclada a la izquierda; pista del mismo tono, más tenue. */
+.adm-funnel-bar { display: block; height: 14px; border-radius: 4px; background: rgba(124, 77, 255, 0.1); overflow: hidden; }
+.adm-funnel-bar span { display: block; height: 100%; width: calc(var(--valor, 0) * 1%); min-width: 2px; border-radius: 0 4px 4px 0; background: #8a6bff; transform-origin: left; animation: meter-grow 1100ms var(--ease-out) 250ms both; }
+.adm-funnel-value { display: grid; justify-items: end; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.adm-funnel-value strong { font-size: 1.05rem; font-weight: 760; }
+.adm-funnel-value small { font-size: 0.74rem; color: var(--text-faint); }
+.adm-funnel-drop { display: flex; align-items: center; gap: 6px; min-height: 18px; padding-left: calc(min(150px, 30%) + 14px); font-size: 0.74rem; color: var(--text-faint); }
+.adm-funnel-drop svg { width: 12px; height: 12px; color: #ff8a9c; }
+
+@media (max-width: 1100px) {
+  .adm-grid.is-funnel { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .adm-alert { grid-template-columns: auto minmax(0, 1fr); }
+  .adm-alert-num { grid-column: 2; grid-row: 1; text-align: left; }
+  .adm-alert-body { grid-column: 1 / -1; }
+  .adm-alert .adm-btn { grid-column: 1 / -1; justify-content: center; }
+  .adm-funnel-step { grid-template-columns: minmax(0, 1fr) auto; }
+  .adm-funnel-bar { grid-column: 1 / -1; grid-row: 2; }
+  .adm-funnel-drop { padding-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .adm-funnel-bar span { animation: none; }
+}

@@ -42,6 +42,12 @@ class ParticipanteController extends Controller
             });
         }
 
+        // Filtro usado por la alerta "sin área" del Dashboard: sin un área asignada,
+        // el participante no ve ninguna capacitación en su portal.
+        if ($request->boolean('sin_area')) {
+            $consulta->whereDoesntHave('areas');
+        }
+
         $participantes = $consulta->paginate(20)->withQueryString();
 
         $empresas = $administrador->esGeneral() ? Empresa::orderBy('nombre')->get() : collect();
