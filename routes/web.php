@@ -15,7 +15,6 @@ use App\Http\Controllers\Admin\BancoPreguntasController;
 use App\Http\Controllers\Admin\PreguntaController;
 use App\Http\Controllers\Admin\PreguntaImportController;
 use App\Http\Controllers\Admin\EvaluacionController;
-use App\Http\Controllers\Admin\EvaluacionParticipanteController;
 use App\Http\Controllers\Admin\InformesController;
 use App\Http\Controllers\Admin\PlantillaDiplomaController;
 use App\Http\Controllers\CapacitacionPortadaController;
@@ -253,10 +252,6 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::patch('evaluaciones/{evaluacion}/estado', [EvaluacionController::class, 'cambiarEstado'])
             ->name('evaluaciones.estado');
 
-        Route::post('evaluaciones/{evaluacion}/participantes', [EvaluacionParticipanteController::class, 'store'])
-            ->name('evaluaciones.participantes.store');
-        Route::delete('evaluaciones/{evaluacion}/participantes/{asignacion}', [EvaluacionParticipanteController::class, 'destroy'])
-            ->name('evaluaciones.participantes.destroy');
 
         // Plantillas de diploma: cada una pertenece a una sola empresa,
         // salvo la global de Cybertec, exclusiva del general (ver

@@ -80,7 +80,7 @@ class EvaluacionController extends Controller
         $this->authorize('view', $evaluacion);
 
         $administrador = $request->user();
-        $evaluacion->load(['banco.preguntasActivas', 'capacitacion', 'asignaciones.area', 'asignaciones.participante']);
+        $evaluacion->load(['banco.preguntasActivas', 'capacitacion']);
 
         [$capacitaciones, $bancos] = $this->opcionesFormulario($administrador, $evaluacion->empresa_id);
 
@@ -89,10 +89,9 @@ class EvaluacionController extends Controller
         // Para el desplegable de asignación directa/por segmento (más abajo
         // en la vista), que siempre necesita las áreas de la empresa DUEÑA
         // de la evaluación, sin importar el rol de quien mira.
-        $areasSegmento = Area::activas()->where('empresa_id', $evaluacion->empresa_id)->orderBy('nombre')->get();
         $puedeEditar = $administrador->can('update', $evaluacion);
 
-        return view('admin.evaluaciones.edit', compact('evaluacion', 'empresas', 'areas', 'areasSegmento', 'capacitaciones', 'bancos', 'puedeEditar'));
+        return view('admin.evaluaciones.edit', compact('evaluacion', 'empresas', 'areas', 'capacitaciones', 'bancos', 'puedeEditar'));
     }
 
     public function update(Request $request, Evaluacion $evaluacion): RedirectResponse
