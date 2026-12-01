@@ -74,9 +74,24 @@
                         <span @class(['chip', 'chip-lit' => $video->obligatorio, 'chip-muted' => ! $video->obligatorio])>{{ $video->obligatorio ? 'Obligatorio' : 'Opcional' }}</span>
                     </header>
 
+                    {{-- Sin la barra de YouTube: no se puede adelantar. Solo reproducir/pausar
+                         con los controles de abajo; el escudo evita clics al reproductor. --}}
                     <div class="player">
                         <div id="player-{{ $video->id }}"></div>
+                        <button type="button" class="player-escudo" data-escudo="{{ $video->id }}" aria-label="Reproducir o pausar el video"></button>
                     </div>
+                    <div class="player-controles" data-controles="{{ $video->id }}">
+                        <button type="button" class="pc-boton" data-play="{{ $video->id }}" aria-label="Reproducir" disabled>
+                            <svg class="pc-icono-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 001.5.86l10.5-6.5a1 1 0 000-1.72L9.5 4.64A1 1 0 008 5.5z"/></svg>
+                            <svg class="pc-icono-pausa" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.5" height="14" rx="1.2"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.2"/></svg>
+                        </button>
+                        <div class="pc-pista" aria-hidden="true">
+                            <span class="pc-visto" data-pista-visto="{{ $video->id }}"></span>
+                            <span class="pc-actual" data-pista-actual="{{ $video->id }}"></span>
+                        </div>
+                        <span class="pc-tiempo mono" data-tiempo="{{ $video->id }}">0:00 / 0:00</span>
+                    </div>
+                    <p class="pc-nota">Puedes pausar y continuar cuando quieras; el video no se puede adelantar.</p>
 
                     <footer class="lesson-foot">
                         <div class="watch">
@@ -221,7 +236,7 @@
         (function () {
             const CSRF_TOKEN = @json(csrf_token());
             const URL_PROGRESO = @json(url('/panel/videos')) + '/';
-            const VIDEOS = @json($capacitacion->videos->map(fn ($v) => ['id' => $v->id, 'youtubeId' => $v->youtube_video_id])->values());
+            const VIDEOS = @json($capacitacion->videos->map(fn ($v) => ['id' => $v->id, 'youtubeId' => $v->youtube_video_id, 'visto' => (int) ($progresos->get($v->id)->porcentaje_maximo_reportado ?? 0)])->values());
             const players = {};
             const maximos = {};
 
@@ -302,20 +317,24 @@
                 }
             }
 
+            // Punto más lejano visto de verdad (en segundos), por video. Avanza solo
+            // mientras se reproduce; si el video salta hacia adelante, se devuelve.
+            const vistoHasta = {};
+
             function reportarProgreso(videoId) {
                 const player = players[videoId];
                 if (!player || typeof player.getDuration !== 'function') return;
                 const duracion = player.getDuration();
                 if (!duracion) return;
 
-                const pct = Math.min(100, Math.round(player.getCurrentTime() / duracion * 100));
+                const pct = Math.min(100, Math.floor((vistoHasta[videoId] || 0) / duracion * 100));
                 if (pct <= (maximos[videoId] || 0)) return;
                 maximos[videoId] = pct;
 
                 fetch(`${URL_PROGRESO}${videoId}/progreso`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': CSRF_TOKEN },
-                    body: JSON.stringify({ porcentaje: pct }),
+                    body: JSON.stringify({ porcentaje: pct, duracion: Math.round(duracion) }),
                 })
                     .then((r) => r.ok ? r.json() : Promise.reject(r))
                     .then((data) => pintarProgreso(videoId, data.porcentaje_maximo))
@@ -352,16 +371,76 @@
 
             // Cada reproductor de YouTube pesa bastante: se crea solo cuando su tarjeta se
             // acerca a la pantalla (y la API de YouTube se descarga recién con el primero).
+            const formato = (s) => {
+                s = Math.max(0, Math.floor(s));
+                const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), seg = String(s % 60).padStart(2, '0');
+                return h ? `${h}:${String(m).padStart(2, '0')}:${seg}` : `${m}:${seg}`;
+            };
+
+            function vigilar(video) {
+                const player = players[video.id];
+                if (!player || typeof player.getCurrentTime !== 'function') return;
+                const duracion = player.getDuration() || 0;
+                const actual = player.getCurrentTime() || 0;
+                const reproduciendo = player.getPlayerState() === YT.PlayerState.PLAYING;
+
+                // Nada de adelantar ni de ir más rápido.
+                if (actual > (vistoHasta[video.id] || 0) + 2) {
+                    player.seekTo(vistoHasta[video.id] || 0, true);
+                    avisar('El video no se puede adelantar.', 'error');
+                    return;
+                }
+                if (player.getPlaybackRate && player.getPlaybackRate() > 1) player.setPlaybackRate(1);
+                if (reproduciendo) vistoHasta[video.id] = Math.max(vistoHasta[video.id] || 0, actual);
+
+                if (duracion) {
+                    document.querySelector(`[data-pista-visto="${video.id}"]`).style.setProperty('--p', (vistoHasta[video.id] / duracion * 100).toFixed(2));
+                    document.querySelector(`[data-pista-actual="${video.id}"]`).style.setProperty('--p', (actual / duracion * 100).toFixed(2));
+                    document.querySelector(`[data-tiempo="${video.id}"]`).textContent = `${formato(actual)} / ${formato(duracion)}`;
+                }
+            }
+
+            function alternar(videoId) {
+                const player = players[videoId];
+                if (!player || typeof player.getPlayerState !== 'function') return;
+                if (player.getPlayerState() === YT.PlayerState.PLAYING) player.pauseVideo(); else player.playVideo();
+            }
+
             function crearReproductor(video) {
                 if (players[video.id]) return;
                 players[video.id] = 'pendiente';
+                const controles = document.querySelector(`[data-controles="${video.id}"]`);
+                const boton = controles.querySelector('[data-play]');
+
                 players[video.id] = new YT.Player('player-' + video.id, {
                     videoId: video.youtubeId,
-                    playerVars: { rel: 0, modestbranding: 1 },
+                    // controls 0 = sin barra para adelantar; disablekb = sin atajos de teclado.
+                    playerVars: { rel: 0, modestbranding: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1 },
                     events: {
-                        onReady: () => setInterval(() => reportarProgreso(video.id), 5000),
+                        onReady: (e) => {
+                            // Retoma donde iba según lo ya registrado en el servidor.
+                            const duracion = e.target.getDuration() || 0;
+                            vistoHasta[video.id] = duracion * (video.visto || 0) / 100;
+                            if (vistoHasta[video.id] > 3 && video.visto < 100) e.target.seekTo(vistoHasta[video.id] - 2, true);
+                            boton.disabled = false;
+                            vigilar(video);
+                            setInterval(() => vigilar(video), 500);
+                            setInterval(() => reportarProgreso(video.id), 5000);
+                        },
+                        onStateChange: (e) => {
+                            const reproduciendo = e.data === YT.PlayerState.PLAYING;
+                            controles.classList.toggle('is-playing', reproduciendo);
+                            boton.setAttribute('aria-label', reproduciendo ? 'Pausar' : 'Reproducir');
+                            if (e.data === YT.PlayerState.ENDED) {
+                                vistoHasta[video.id] = e.target.getDuration();
+                                reportarProgreso(video.id);
+                            }
+                        },
                     },
                 });
+
+                boton.addEventListener('click', () => alternar(video.id));
+                document.querySelector(`[data-escudo="${video.id}"]`).addEventListener('click', () => alternar(video.id));
             }
 
             let apiLista = null;

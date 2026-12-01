@@ -921,3 +921,24 @@ body { min-height: 100vh; background: transparent; overflow-x: clip; }
 /* Selección múltiple que se confirma con botón (evaluaciones sin regresar). */
 .question-confirm { margin-top: 12px; }
 .question-confirm:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; filter: grayscale(.6); }
+
+/* ---------- Reproductor sin adelantar (capacitaciones/show) ----------
+   Sin la barra de YouTube: un escudo transparente sobre el video recibe los
+   clics (reproducir/pausar) y debajo van los controles propios. */
+.player-escudo { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; border: 0; background: transparent; cursor: pointer; }
+.player-escudo:focus-visible { outline: 2px solid var(--violet-glow); outline-offset: -2px; border-radius: 16px; }
+.player-controles { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 8px 12px 8px 8px; border: 1px solid var(--glass-line); border-radius: 999px; background: rgba(255, 255, 255, 0.04); }
+.pc-boton { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--brand-gradient); color: #fff; cursor: pointer; box-shadow: 0 8px 22px -8px rgba(106, 77, 255, 0.9); transition: transform 160ms var(--ease-out), filter 160ms; }
+.pc-boton:hover { filter: brightness(1.12); }
+.pc-boton:active { transform: scale(0.94); }
+.pc-boton:disabled { opacity: 0.45; cursor: wait; box-shadow: none; }
+.pc-boton svg { width: 18px; height: 18px; }
+.pc-icono-pausa, .player-controles.is-playing .pc-icono-play { display: none; }
+.player-controles.is-playing .pc-icono-pausa { display: block; }
+.pc-pista { position: relative; flex: 1; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.pc-pista > span { position: absolute; inset: 0 auto 0 0; width: calc(var(--p, 0) * 1%); border-radius: inherit; }
+.pc-visto { background: rgba(165, 133, 255, 0.35); }
+.pc-actual { background: var(--brand-gradient); }
+.pc-tiempo { flex: none; font-size: 0.8rem; color: var(--text-muted); }
+.pc-nota { margin-top: 6px; font-size: 0.76rem; color: var(--text-faint); }
+@media (max-width: 480px) { .pc-tiempo { font-size: 0.72rem; } }

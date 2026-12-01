@@ -17,6 +17,12 @@ use Illuminate\Http\Request;
  */
 class VideoProgresoController extends Controller
 {
+    /** Holgura sobre la velocidad normal (red lenta, reportes atrasados). */
+    private const MARGEN_VELOCIDAD = 1.25;
+
+    /** Tiempo que se asume visto en el primer reporte de un video. */
+    private const SEGUNDOS_PRIMER_REPORTE = 15;
+
     public function actualizar(Request $request, Video $video): JsonResponse
     {
         $participante = $request->user('participante');
@@ -24,17 +30,38 @@ class VideoProgresoController extends Controller
 
         $datos = $request->validate([
             'porcentaje' => ['required', 'integer', 'min:0', 'max:100'],
+            'duracion' => ['nullable', 'numeric', 'min:1', 'max:86400'],
         ]);
+
+        // Se guarda la MAYOR duración reportada: así nadie puede "acortar" el
+        // video para avanzar más rápido (alargarlo solo lo haría más lento).
+        $duracionReportada = (int) round($datos['duracion'] ?? 0);
+        if ($duracionReportada > (int) $video->duracion_segundos) {
+            $video->forceFill(['duracion_segundos' => $duracionReportada])->save();
+        }
 
         $progreso = ParticipanteVideoProgreso::firstOrNew([
             'participante_id' => $participante->id,
             'video_id' => $video->id,
         ]);
 
-        $progreso->porcentaje_maximo_reportado = max(
-            $progreso->porcentaje_maximo_reportado ?? 0,
-            $datos['porcentaje']
-        );
+        $previo = (int) ($progreso->porcentaje_maximo_reportado ?? 0);
+        $nuevo = max($previo, (int) $datos['porcentaje']);
+
+        // El avance no puede ser más rápido que el tiempo real: desde el último
+        // reporte solo se suma lo que daba tiempo de ver (con un margen por
+        // pausas de red). Adelantar el video no cuenta como verlo.
+        if ($video->duracion_segundos && $nuevo > $previo) {
+            $segundos = $progreso->exists
+                ? max(0, now()->diffInSeconds($progreso->updated_at, true))
+                : self::SEGUNDOS_PRIMER_REPORTE;
+            // floor y sin "+1": muchos envíos seguidos no suman nada. Si no
+            // alcanza ni 1 %, no se guarda y el tiempo se sigue acumulando.
+            $maximoPosible = $previo + (int) floor(($segundos * self::MARGEN_VELOCIDAD) / $video->duracion_segundos * 100);
+            $nuevo = min($nuevo, $maximoPosible);
+        }
+
+        $progreso->porcentaje_maximo_reportado = min(100, $nuevo);
         $progreso->save();
 
         return response()->json(['ok' => true, 'porcentaje_maximo' => $progreso->porcentaje_maximo_reportado]);
