@@ -47,6 +47,22 @@ services:
     command: ["php", "artisan", "queue:work", "--tries=3", "--sleep=3"]
     volumes:
       - storage_app:/var/www/html/storage/app
+      # Mismo código que la web (si cambias algo en app/, reinicia: docker compose restart queue).
+      - ./app:/var/www/html/app
+      - ./resources/views:/var/www/html/resources/views
+
+  # Bandeja de correo de prueba: atrapa todo lo que la app envía (diplomas, avisos).
+  #   Bandeja web: http://localhost:8025
+  #   Para usarla, en el panel: Empresas → (empresa) → Correo, con
+  #   servidor "mailpit", puerto 1025, cifrado TLS, y cualquier usuario y contraseña.
+  mailpit:
+    image: axllent/mailpit:v1.21
+    restart: unless-stopped
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    ports:
+      - "8025:8025"
 
 volumes:
   db_data:
