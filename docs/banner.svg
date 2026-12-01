@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-label="EVALUA-TEC — Capacitación, evaluación y diplomas verificables">
+  <defs>
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b0a24"/>
+      <stop offset=".55" stop-color="#1a1650"/>
+      <stop offset="1" stop-color="#2c2662"/>
+    </linearGradient>
+    <radialGradient id="halo" cx=".5" cy=".42" r=".5">
+      <stop offset="0" stop-color="#7c4dff" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#7c4dff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="marca" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2f6bff"/>
+      <stop offset=".55" stop-color="#6a4dff"/>
+      <stop offset="1" stop-color="#a585ff"/>
+    </linearGradient>
+    <linearGradient id="texto-tec" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8fb0ff"/>
+      <stop offset="1" stop-color="#c4adff"/>
+    </linearGradient>
+    <linearGradient id="m1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b509e"/><stop offset="1" stop-color="#2c2662"/></linearGradient>
+    <linearGradient id="m2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3e3782"/><stop offset="1" stop-color="#1e1a4c"/></linearGradient>
+    <linearGradient id="m3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a184c"/><stop offset="1" stop-color="#0c0b29"/></linearGradient>
+    <clipPath id="borde"><rect width="1280" height="360" rx="24"/></clipPath>
+  </defs>
+
+  <rect width="1280" height="360" rx="24" fill="url(#cielo)"/>
+  <rect width="1280" height="360" rx="24" fill="url(#halo)"/>
+
+  <!-- Estrellas -->
+  <g fill="#fff">
+    <circle cx="96" cy="48" r="1.6" opacity=".9"/><circle cx="210" cy="96" r="1.1" opacity=".6"/><circle cx="318" cy="38" r="1.4" opacity=".8"/>
+    <circle cx="402" cy="120" r="1" opacity=".5"/><circle cx="530" cy="56" r="1.5" opacity=".7"/><circle cx="742" cy="34" r="1.2" opacity=".6"/>
+    <circle cx="860" cy="92" r="1.6" opacity=".9"/><circle cx="968" cy="44" r="1" opacity=".5"/><circle cx="1062" cy="110" r="1.4" opacity=".8"/>
+    <circle cx="1170" cy="58" r="1.2" opacity=".7"/><circle cx="1228" cy="140" r="1" opacity=".5"/><circle cx="60" cy="150" r="1.1" opacity=".6"/>
+    <path d="M1100 70l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" opacity=".9"/><path d="M168 60l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z" opacity=".8"/>
+  </g>
+  <!-- Luna -->
+  <circle cx="1130" cy="96" r="26" fill="#e9e6ff" opacity=".85"/>
+  <circle cx="1130" cy="96" r="44" fill="#e9e6ff" opacity=".07"/>
+
+  <!-- Montañas -->
+  <g clip-path="url(#borde)"><g transform="translate(0 42)">
+  <path d="M0 262 C120 228 210 246 320 214 C430 184 520 236 640 222 C760 208 860 168 980 196 C1090 222 1180 200 1280 214 L1280 360 L0 360 Z" fill="url(#m1)" opacity=".9"/>
+  <path d="M0 296 C140 268 260 290 380 266 C500 242 600 286 730 276 C860 266 960 238 1080 258 C1170 272 1230 262 1280 270 L1280 360 L0 360 Z" fill="url(#m2)"/>
+  <path d="M0 328 C160 308 300 326 460 312 C620 298 760 324 920 314 C1060 306 1180 320 1280 312 L1280 360 L0 360 Z" fill="url(#m3)"/>
+
+  </g></g>
+  <!-- Marca -->
+  <g transform="translate(640 150)">
+    <g transform="translate(-246 -44)">
+      <rect width="88" height="88" rx="24" fill="url(#marca)"/>
+      <path d="M24 46l13 13 27-30" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <text x="-138" y="22" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="64" font-weight="800" letter-spacing="1" fill="#ffffff">EVALUA<tspan fill="url(#texto-tec)">-TEC</tspan></text>
+  </g>
+  <text x="640" y="232" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="500" fill="#d6cfff" opacity=".9">Capacitación · Evaluación · Diplomas verificables</text>
+</svg>

@@ -1,77 +1,241 @@
-# Evalúame Cybertec (EVALUA-TEC)
+<div align="center">
 
-Plataforma web de capacitación y evaluación para Cybertec SAS. Permite que trabajadores de empresas clientes vean videos de capacitación (canal de YouTube de Cybertec SAS), presenten evaluaciones asociadas y reciban un diploma en PDF por correo cuando aprueban.
+<img src="docs/banner.svg" alt="EVALUA-TEC — Capacitación, evaluación y diplomas verificables" width="100%">
 
-Ver:
+<br>
 
-- [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) — resumen, decisiones, riesgos, stack, flujos, fases, criterios de aceptación y plan de pruebas.
-- [`docs/MODELO-DE-DATOS.md`](docs/MODELO-DE-DATOS.md) — entidades, relaciones e índices.
-- [`DEPLOY-PLESK.md`](DEPLOY-PLESK.md) — procedimiento completo de despliegue en hosting Plesk, checklist posterior al despliegue e impacto de restricciones típicas de Plesk (sin SSH, sin Composer en servidor, etc.).
+**Plataforma de capacitación y evaluación de [Cybertec SAS](https://www.cybertec.com.co).**<br>
+Los trabajadores de las empresas clientes ven sus capacitaciones, presentan evaluaciones<br>
+y reciben por correo un **diploma con código QR verificable** cuando aprueban.
 
-## Estado
+<br>
 
-**Las 9 fases del plan están completas** (ver `docs/ARQUITECTURA.md` para el detalle de cada una). Base de Laravel escrita a mano (no se pudo correr `composer create-project` ni Composer en general en el entorno donde se generó el código: Packagist está bloqueado ahí) — por eso **nada de este código se ha ejecutado todavía**: antes de considerar cualquier fase "lista" hay que correr `composer install`, las migraciones y `php artisan test` en un entorno con acceso normal a internet, y corregir lo que aparezca.
+![PHP](https://img.shields.io/badge/PHP-8.4-777BB4?style=for-the-badge&logo=php&logoColor=white)
+![Laravel](https://img.shields.io/badge/Laravel-11-FF2D20?style=for-the-badge&logo=laravel&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-listo-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![Plesk](https://img.shields.io/badge/Despliegue-Plesk-52BBE6?style=for-the-badge&logo=plesk&logoColor=white)
 
-- **Fase 1 — Núcleo y empresas**: administradores/roles/permisos, gestión de empresas con aislamiento por rol y auditoría básica.
-- **Fase 2 — Participantes**: CRUD de participantes, historial de cambios, importación masiva desde Excel/CSV con vista previa, detección de duplicados y de empresa por NIT, plantilla descargable.
-- **Fase 3 — Autenticación de participantes**: portal público en `/`, búsqueda con resultados enmascarados y limitados, código de un solo uso (OTP) por correo con expiración, límite de reenvíos e intentos, bloqueo temporal, guard `participante` independiente del panel administrativo, y la opción "no tengo acceso a este correo" que crea una solicitud para el administrador.
-- **Fase 4 — Capacitaciones y videos**: CRUD de capacitaciones (solo administrador general), videos de YouTube con orden y % mínimo de reproducción, asignación a empresas, y el panel del participante con reproductor (IFrame Player API), registro de progreso y confirmación explícita antes de habilitar la evaluación.
-- **Fase 5 — Evaluaciones y banco de preguntas**: bancos de preguntas con preguntas de selección única/múltiple/verdadero-falso y sus opciones, validación de que cada pregunta tenga la cantidad correcta de opciones marcadas como correctas, configuración de evaluaciones (preguntas mostradas por intento, % de aprobación, intentos máximos, tiempo límite, orden aleatorio de preguntas/opciones, qué se muestra al finalizar), asignación N:N a empresas con sobreescritura particular de % de aprobación/intentos/fechas/instrucciones, y asignación directa a un participante puntual o segmentada por área/cargo/dependencia. No se puede publicar una evaluación si el banco no tiene preguntas activas suficientes.
-- **Fase 6 — Motor de intentos y calificación**: al iniciar un intento se seleccionan y "congelan" las preguntas y opciones (con orden aleatorio si la evaluación lo pide) para que editar o archivar una pregunta después nunca altere un resultado ya calculado; el participante responde pregunta por pregunta (guardado inmediato vía AJAX), puede tener un tiempo límite con entrega automática al agotarse, y al entregar se califica de inmediato ponderando por el valor de cada pregunta, respetando el % de aprobación y los intentos máximos particulares de su empresa (Fase 5). El panel del participante muestra sus evaluaciones disponibles, intentos usados y resultado.
-- **Fase 7 — Diplomas y correo**: plantillas de diploma configurables por HTML con marcadores de texto (globales de Cybertec, o propias de una empresa/evaluación), generación del PDF con Dompdf (pura PHP, sin Chromium) al disco privado, código único y token de verificación pública sin autenticación, descarga del PDF por el propio participante, y envío por correo (diploma si aprueba, aviso simple si no) encolado vía el driver de cola `database` — nunca de forma síncrona en la petición HTTP del participante. Todo intento de envío queda registrado en `historial_correos` con reintentos.
-- **Fase 8 — Informes y exportación**: módulo de informes filtrable principalmente por empresa (bloqueado a la propia para un administrador de empresa, aunque manipule el filtro), además de evaluación, capacitación, estado (aprobado/no aprobado) y rango de fechas; indicadores agregados (intentos, aprobados, % promedio, participantes únicos), detalle paginado, y exportación por lotes en Excel, CSV y PDF, más un ZIP con los diplomas ya generados de los resultados filtrados. Todo con librerías PHP puras (PhpSpreadsheet, Dompdf, ZipArchive), sin depender de herramientas externas.
-- **Fase 9 — Hardening y despliegue**: cabeceras de seguridad de defensa en profundidad (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security` en HTTPS), middleware que cierra de inmediato la sesión de un administrador o participante desactivado (o cuya empresa fue desactivada) aunque ya estuviera autenticado, revisión de lo que ya existía desde fases anteriores (CSRF, protección contra fuerza bruta en login, validación de archivos subidos, cookies de sesión seguras), un seeder de datos de demostración opcional (`DemostracionSeeder`, no se corre en producción) para probar el flujo completo sin datos reales, y el procedimiento de despliegue en Plesk terminado en `DEPLOY-PLESK.md`.
-- **Perfiles administrativos por empresa (posterior a la Fase 9)**: el panel pasó de 2 a 3 perfiles asignables por rol — **general** (súper admin de Cybertec, sin cambios), **empresa** (súper admin de su propia empresa: crea/edita/desactiva participantes y usuarios de su empresa) y **supervisor**, nuevo, de solo lectura (consulta participantes, capacitaciones/evaluaciones asignadas e informes/resultados de su empresa, sin poder crear ni modificar nada). Se agregó la gestión de usuarios administrativos (`admin/administradores`, antes inexistente): el general puede crear cualquier perfil en cualquier empresa; un súper admin de empresa solo puede crear/editar usuarios de rol empresa o supervisor dentro de su propia empresa (nunca general, nunca de otra empresa, reforzado en `AdministradorPolicy` y `AdministradorController`, no solo en el formulario). El tercer perfil de negocio — el trabajador que solo ve los cursos disponibles para él — es el Participante del portal OTP ya existente desde la Fase 3, no un rol nuevo de este panel.
+[**Características**](#-características) ·
+[**Capturas**](#-capturas) ·
+[**Cómo funciona**](#-cómo-funciona) ·
+[**Inicio rápido**](#-inicio-rápido-con-docker) ·
+[**Despliegue**](#-despliegue-en-plesk)
 
-## Vista previa con Docker
+<br>
 
-Requiere Docker Desktop. Levanta la app (PHP 8.4 + Apache), MySQL 8 y un worker de la cola:
+<img src="docs/capturas/login-participante.jpg" alt="Portal de ingreso del participante" width="92%">
 
-```bash
-docker compose up -d --build     # primera vez (o tras cambiar código PHP/vistas)
-docker compose up -d             # siguientes veces
-docker compose logs -f app       # ver el log
-docker compose down              # detener (conserva datos)
-docker compose down -v           # detener y BORRAR base de datos y archivos subidos
+</div>
+
+<br>
+
+## ✨ Características
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🎓 Para el participante
+- Ingreso con su **documento** (la primera vez, la contraseña es el mismo documento).
+- Panel con su avance, capacitaciones, evaluaciones y diplomas.
+- **Videos de YouTube que no se pueden adelantar**: solo reproducir y pausar; el avance se valida contra el tiempo real.
+- Materiales descargables (PDF, PowerPoint, imágenes) con vista previa.
+- Evaluaciones con guardado instantáneo, cronómetro y **plazo por persona** (minutos, horas o días desde que empieza).
+- Diploma **directo al correo** al aprobar, con botón para pedir que se lo reenvíen.
+
+</td>
+<td width="50%" valign="top">
+
+### 🛠️ Para el administrador
+- **Dashboard** con alertas (“Requiere atención”) y embudo de participantes.
+- Empresas, **áreas** y participantes, con **importación masiva desde Excel** y plantilla guiada.
+- Capacitaciones con varios videos y materiales en **un solo guardado**.
+- Bancos de preguntas (única, múltiple, verdadero/falso) e importación desde Excel.
+- **Editor visual de diplomas**: imagen de fondo, datos que se arrastran y **QR real** por diploma.
+- **Informes** filtrables y exportables a Excel, CSV, PDF y ZIP de diplomas.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### 📜 Diplomas verificables
+- PDF en calidad de impresión, con la **forma de la imagen** que se suba (horizontal o vertical).
+- Tipografía fija de la marca (Open Sans) y tildes correctas.
+- **No se guardan en el servidor**: se generan al momento y viajan adjuntos en el correo.
+- Página pública de **verificación** por QR o por código (`EVT-XXXXXXXX`).
+
+</td>
+<td width="50%" valign="top">
+
+### 🔒 Seguridad
+- 3 perfiles de administrador aislados por empresa (con políticas en el servidor, no solo en pantalla).
+- Protección contra fuerza bruta, CSRF y cabeceras de seguridad.
+- Preguntas y opciones **congeladas** en cada intento: editar el banco nunca altera un resultado.
+- Auditoría de cambios y documento del participante siempre **enmascarado** en lo público.
+
+</td>
+</tr>
+</table>
+
+<br>
+
+## 📸 Capturas
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/capturas/panel-participante.jpg" alt="Panel del participante"><br><sub><b>Panel del participante</b> — avance, capacitaciones y diplomas</sub></td>
+<td width="50%" align="center"><img src="docs/capturas/dashboard-admin.jpg" alt="Dashboard administrativo"><br><sub><b>Dashboard</b> — alertas, indicadores y embudo de participantes</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/capturas/capacitaciones.jpg" alt="Capacitaciones del participante"><br><sub><b>Mis capacitaciones</b> — progreso de cada curso</sub></td>
+<td width="50%" align="center"><img src="docs/capturas/mis-diplomas.jpg" alt="Mis diplomas"><br><sub><b>Mis diplomas</b> — código, reenvío al correo y verificación</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/capturas/verificacion.jpg" alt="Verificación pública de un diploma"><br><sub><b>Verificación pública</b> — lo que abre el QR del diploma</sub></td>
+<td width="50%" align="center"><img src="docs/capturas/correo-diploma.jpg" alt="Correo con el diploma adjunto" width="78%"><br><sub><b>Correo de aprobación</b> — con el diploma en PDF adjunto</sub></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><img src="docs/capturas/login-admin.jpg" alt="Ingreso al panel administrativo" width="70%"><br><sub><b>Panel administrativo</b> — ingreso</sub></td>
+</tr>
+</table>
+
+<br>
+
+## 🧭 Cómo funciona
+
+```mermaid
+flowchart LR
+    A["👤 Participante<br/>de un área"] --> B["🎬 Capacitación<br/>videos + materiales"]
+    B --> C["📝 Evaluación<br/>intentos y plazo"]
+    C --> D{"¿Aprobó?"}
+    D -- Sí --> E["📧 Diploma PDF<br/>por correo"]
+    E --> F["🔍 Verificación<br/>por QR o código"]
+    D -- No --> G["🔁 Aviso en la página<br/>y por correo"]
+    G -->|si le quedan intentos| C
 ```
 
-Abre <http://localhost:8080>. La configuración local está en `.env.docker` (no se usa en producción). Accesos de prueba:
+- Las capacitaciones se asignan **por área**: un participante ve las capacitaciones **publicadas** del área (o áreas) a la que pertenece.
+- La evaluación se habilita cuando el participante termina el contenido **obligatorio** de la capacitación.
+- Todos los correos salen de una sola cuenta: **evalua-tec@cybertec.com.co**.
+
+### 👥 Perfiles
+
+| Perfil | Qué puede hacer |
+|---|---|
+| 🛡️ **Super Admin** (Cybertec) | Todo, en todas las empresas. No pertenece a ninguna empresa. |
+| 🏢 **Administrador** de empresa | Gestiona participantes, usuarios y contenido de **su** empresa. |
+| 👁️ **Usuario avanzado** | Solo consulta: participantes, contenido e informes de su empresa. |
+| 🎓 **Participante** | Ve sus capacitaciones, presenta evaluaciones y recibe sus diplomas. |
+
+<br>
+
+## 🚀 Inicio rápido con Docker
+
+> Requiere **Docker Desktop**. Levanta la app (PHP 8.4 + Apache), MySQL 8, el procesador de la cola de correos y **Mailpit** (buzón de pruebas).
+
+```bash
+docker compose up -d --build     # primera vez (o tras cambiar dependencias)
+docker compose up -d             # siguientes veces
+docker compose logs -f app       # ver el log
+docker compose down              # detener (conserva los datos)
+```
+
+| Servicio | Dirección |
+|---|---|
+| 🌐 Portal del participante | <http://localhost:8080> |
+| 🛠️ Panel administrativo | <http://localhost:8080/admin/login> |
+| 🔍 Verificación de diplomas | <http://localhost:8080/diplomas/verificar> |
+| 📬 Mailpit (correos de prueba) | <http://localhost:8025> |
+
+En local **ningún correo sale a internet**: todos quedan en Mailpit para revisarlos. La configuración local vive en `.env.docker` (no se usa en producción).
+
+<details>
+<summary><b>🔑 Accesos de prueba (solo locales)</b></summary>
+
+<br>
 
 | Perfil | Dónde | Usuario | Contraseña |
 |---|---|---|---|
-| Administrador general | `/admin/login` | `admin@cybertec.com.co` | `Admin12345` |
-| Súper admin de empresa | `/admin/login` | `admin.empresademo@empresademo.com` | `demo12345` |
-| Supervisor | `/admin/login` | `supervisor.empresademo@empresademo.com` | `demo12345` |
-| Participante | `/` | `1000000000` | `demo12345` |
+| Super Admin | `/admin/login` | `admin@cybertec.com.co` | `Admin12345` |
+| Administrador de empresa | `/admin/login` | `admin.empresademo@empresademo.com` | `demo12345` |
+| Usuario avanzado | `/admin/login` | `supervisor.empresademo@empresademo.com` | `demo12345` |
+| Participante de demostración | `/` | documento `1000000000` | `demo12345` |
+| Participantes ficticios | `/` | su documento (ej. `2000000002`) | el mismo documento |
 
-Los correos no se envían: quedan en el log (`MAIL_MAILER=log`).
+Son datos sembrados por `DemostracionSeeder` y `DatosFicticiosSeeder`. **Nunca los uses en producción.**
 
-## Puesta en marcha local
+</details>
+
+<details>
+<summary><b>🧰 Sin Docker (PHP local)</b></summary>
+
+<br>
 
 ```bash
 composer install
 cp .env.example .env
 php artisan key:generate
-
-# Base de datos local rápida con SQLite (para MySQL/MariaDB usar las
-# variables DB_* del .env, ver docs/ARQUITECTURA.md)
-touch database/database.sqlite
-# y en .env: DB_CONNECTION=sqlite ; DB_DATABASE=<ruta absoluta a database/database.sqlite>
-
 php artisan migrate --seed
 php artisan serve
 ```
 
-El seeder crea el primer administrador general. Si no defines `ADMIN_INICIAL_EMAIL`/`ADMIN_INICIAL_PASSWORD` en `.env`, se genera una contraseña aleatoria que se imprime una sola vez en la consola — cámbiala de inmediato.
+Para tener datos de prueba: `php artisan db:seed --class=DemostracionSeeder`. Los correos y diplomas se procesan con la cola: `php artisan queue:work`.
 
-Para probar el flujo completo (capacitación → video → evaluación → diploma) sin cargar datos reales, corre además:
+</details>
 
-```bash
-php artisan db:seed --class=DemostracionSeeder
+<br>
+
+## 🗂️ Estructura del proyecto
+
+```text
+app/
+├── Http/Controllers/
+│   ├── Admin/              # panel administrativo
+│   └── Participante/       # portal del participante
+├── Jobs/                   # envío de diplomas y avisos (cola)
+├── Mail/                   # correos
+├── Models/
+├── Policies/               # quién puede hacer qué
+└── Services/               # certificados, importaciones, informes, dashboard…
+resources/views/
+├── admin/  participante/   # pantallas
+├── emails/                 # plantillas de correo
+└── diplomas/               # verificación pública
+public/assets/              # CSS, JS, fuentes del diploma
+database/                   # migraciones y seeders
+docs/                       # banner y capturas de este README
 ```
 
-Esto crea una empresa, capacitación, video, banco de preguntas, evaluación publicada y un participante de ejemplo (documento CC 1000000000) que puedes buscar desde el portal público en `/`, además de un usuario de cada uno de los otros dos perfiles de esa empresa para probar el aislamiento entre ellos: `admin.empresademo@empresademo.com` (súper admin de la empresa) y `supervisor.empresademo@empresademo.com` (solo lectura), ambos con la contraseña `demo12345`. **No lo corras en producción.**
+<br>
 
-Como el código se escribió sin poder ejecutarlo (Composer bloqueado en el entorno de generación), revisa el resultado de `composer install` y de las pruebas (`php artisan test`) antes de dar por buena esta fase — ninguna línea de este proyecto ha corrido todavía en un entorno real.
+## 🌍 Despliegue en Plesk
 
-La pantalla de administración de preguntas usa Alpine.js (vía CDN, igual que Tailwind) para el formulario dinámico de opciones; se compilará localmente junto con Tailwind antes de producción (ver `docs/ARQUITECTURA.md`).
+El procedimiento completo está en **[DEPLOY-PLESK.md](DEPLOY-PLESK.md)**. Lo esencial:
+
+- [ ] Subir el código (con `vendor/`, o correr `composer install --no-dev --optimize-autoloader`).
+- [ ] Configurar el `.env` de producción, incluida la contraseña de **evalua-tec@cybertec.com.co** en `MAIL_PASSWORD`.
+- [ ] `php artisan migrate --force`.
+- [ ] Límites de PHP: `upload_max_filesize = 25M`, `post_max_size = 200M`, `max_file_uploads = 30`.
+- [ ] Tarea programada (cron) para la cola de correos.
+- [ ] Permisos de escritura en `storage/` y `bootstrap/cache/`.
+
+<br>
+
+## 🧪 Comandos útiles
+
+| Comando | Para qué |
+|---|---|
+| `php artisan migrate --force` | Aplicar cambios de base de datos |
+| `php artisan queue:work --stop-when-empty` | Procesar correos pendientes |
+| `php artisan view:clear` | Limpiar vistas compiladas |
+| `php artisan route:list` | Ver todas las rutas |
+
+<br>
+
+<div align="center">
+
+<sub>Hecho con 💜 por **Cybertec SAS** · EVALUA-TEC · Software propietario</sub>
+
+</div>
