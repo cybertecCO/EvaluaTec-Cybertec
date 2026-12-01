@@ -170,6 +170,39 @@
             </main>
         </div>
     </div>
+
+    {{-- Visor ampliado compartido por todo el panel (ver admin.css › Visor). --}}
+    <dialog id="visor" class="visor" aria-labelledby="visor-titulo">
+        <div class="visor__barra">
+            <p id="visor-titulo" class="visor__titulo"></p>
+            <button type="button" class="visor__cerrar" data-cerrar-visor aria-label="Cerrar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+        </div>
+        <div class="visor__cuerpo" id="visor-cuerpo"></div>
+    </dialog>
+    <script>
+        (function () {
+            const visor = document.getElementById('visor');
+            const cuerpo = document.getElementById('visor-cuerpo');
+            const titulo = document.getElementById('visor-titulo');
+
+            window.abrirVisor = function ({ url, tipo = 'imagen', titulo: texto = '' }) {
+                cuerpo.replaceChildren();
+                const el = document.createElement(tipo === 'pdf' ? 'iframe' : 'img');
+                el.src = url;
+                if (tipo === 'pdf') el.title = texto || 'Documento'; else el.alt = texto || 'Imagen ampliada';
+                cuerpo.appendChild(el);
+                titulo.textContent = texto;
+                visor.showModal();
+            };
+
+            visor.addEventListener('close', () => cuerpo.replaceChildren());
+            visor.querySelector('[data-cerrar-visor]').addEventListener('click', () => visor.close());
+            // Clic fuera del contenido (en el fondo oscuro) también cierra.
+            visor.addEventListener('click', (e) => { if (e.target === visor) visor.close(); });
+        })();
+    </script>
 @endauth
 
 @guest

@@ -157,9 +157,40 @@
                 @csrf
                 <input type="text" name="titulo" placeholder="Título" required
                     class="rounded-md border-gray-300 text-sm focus:border-cybertec-blue focus:ring-cybertec-blue">
-                <input type="file" name="archivo" required
+                <input type="file" name="archivo" id="material-archivo" required
                     accept=".pdf,.ppt,.pptx,.jpg,.jpeg,.png,.gif,.bmp"
                     class="text-sm border border-gray-300 rounded-md p-1.5">
+
+                {{-- Vista previa del archivo elegido, antes de subirlo. Imagen y PDF
+                     se pueden abrir en grande (visor del layout); PowerPoint no se
+                     puede dibujar en el navegador, así que solo se muestran sus datos. --}}
+                <div id="material-preview" class="sm:col-span-2" hidden>
+                    <div class="flex flex-col sm:flex-row gap-4 sm:items-center border border-gray-200 rounded-lg p-3">
+                        <div id="material-marco" class="relative shrink-0 w-full sm:w-56 aspect-video rounded-md overflow-hidden"
+                             style="background:#f3f4f6">
+                            <img id="material-imagen" alt="Vista previa del material" hidden
+                                 class="absolute inset-0 w-full h-full object-contain">
+                            <div id="material-icono" class="absolute inset-0" hidden>
+                                <div class="h-full flex flex-col items-center justify-center gap-1 text-xs font-semibold" style="color:#374151">
+                                    <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
+                                    <span id="material-extension"></span>
+                                </div>
+                            </div>
+                            <span class="ampliable__lupa" aria-hidden="true" hidden>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2M11 8.5v5M8.5 11h5"/></svg>
+                            </span>
+                        </div>
+                        <div class="min-w-0 text-sm">
+                            <p id="material-nombre" class="font-medium truncate"></p>
+                            <p id="material-detalle" class="text-xs text-gray-500 mt-0.5"></p>
+                            <div class="flex flex-wrap gap-3 mt-2 text-xs">
+                                <button type="button" id="material-ampliar" class="text-cybertec-blue underline" hidden></button>
+                                <button type="button" id="material-quitar" class="text-gray-500 underline">Quitar el archivo elegido</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <p id="material-error" class="sm:col-span-2 text-xs" style="color:#f87171" hidden></p>
                 <label class="flex items-center gap-2 text-sm text-gray-600 sm:col-span-2">
                     <input type="checkbox" name="obligatorio" value="1" class="rounded border-gray-300">
                     Obligatorio
@@ -173,6 +204,104 @@
             <p class="text-xs text-gray-400 mt-2">
                 Formatos admitidos: PDF, PowerPoint e imágenes (JPG, PNG, GIF, BMP). Máximo 20 MB. Los documentos deben subirse en PDF para poder verse en línea.
             </p>
+            <script>
+                (function () {
+                    const entrada = document.getElementById('material-archivo');
+                    const caja = document.getElementById('material-preview');
+                    const marco = document.getElementById('material-marco');
+                    const imagen = document.getElementById('material-imagen');
+                    const icono = document.getElementById('material-icono');
+                    const extension = document.getElementById('material-extension');
+                    const lupa = marco.querySelector('.ampliable__lupa');
+                    const nombre = document.getElementById('material-nombre');
+                    const detalle = document.getElementById('material-detalle');
+                    const ampliar = document.getElementById('material-ampliar');
+                    const quitar = document.getElementById('material-quitar');
+                    const error = document.getElementById('material-error');
+                    const MAX_BYTES = 20 * 1024 * 1024;
+                    const TIPOS = {
+                        pdf: ['pdf', 'Documento PDF'],
+                        ppt: ['ppt', 'Diapositivas de PowerPoint'], pptx: ['ppt', 'Diapositivas de PowerPoint'],
+                        jpg: ['imagen', 'Fotografía'], jpeg: ['imagen', 'Fotografía'], png: ['imagen', 'Fotografía'],
+                        gif: ['imagen', 'Fotografía'], bmp: ['imagen', 'Fotografía'],
+                    };
+                    let url = null;
+                    let tipo = null;
+
+                    function peso(bytes) {
+                        const kb = bytes / 1024;
+                        return kb > 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(kb)) + ' KB';
+                    }
+
+                    function limpiar() {
+                        if (url) URL.revokeObjectURL(url);
+                        url = null; tipo = null;
+                        caja.hidden = true;
+                        imagen.hidden = true; imagen.removeAttribute('src');
+                        icono.hidden = true; lupa.hidden = true; ampliar.hidden = true;
+                        marco.classList.remove('ampliable');
+                        marco.removeAttribute('role'); marco.removeAttribute('tabindex'); marco.removeAttribute('aria-label');
+                    }
+
+                    entrada.addEventListener('change', function () {
+                        limpiar();
+                        error.hidden = true;
+                        const archivo = entrada.files[0];
+                        if (! archivo) return;
+
+                        const ext = (archivo.name.split('.').pop() || '').toLowerCase();
+                        const conocido = TIPOS[ext];
+                        let problema = null;
+                        if (! conocido) problema = 'Ese formato no se admite. Usa PDF, PowerPoint o una imagen (JPG, PNG, GIF, BMP).';
+                        else if (archivo.size > MAX_BYTES) problema = 'El archivo pesa ' + peso(archivo.size) + '; el máximo es 20 MB.';
+                        if (problema) {
+                            entrada.value = '';
+                            error.textContent = problema;
+                            error.hidden = false;
+                            return;
+                        }
+
+                        tipo = conocido[0];
+                        nombre.textContent = archivo.name;
+                        detalle.textContent = conocido[1] + ' · ' + peso(archivo.size);
+
+                        if (tipo === 'ppt') {
+                            icono.hidden = false;
+                            extension.textContent = ext.toUpperCase();
+                            detalle.textContent += ' · no se puede previsualizar aquí; el participante la descarga.';
+                        } else {
+                            url = URL.createObjectURL(archivo);
+                            if (tipo === 'imagen') {
+                                imagen.src = url;
+                                imagen.hidden = false;
+                                ampliar.textContent = 'Ver en grande';
+                            } else {
+                                icono.hidden = false;
+                                extension.textContent = 'PDF';
+                                ampliar.textContent = 'Abrir el PDF en grande';
+                            }
+                            ampliar.hidden = false;
+                            lupa.hidden = false;
+                            marco.classList.add('ampliable');
+                            marco.setAttribute('role', 'button');
+                            marco.tabIndex = 0;
+                            marco.setAttribute('aria-label', ampliar.textContent);
+                        }
+                        caja.hidden = false;
+                    });
+
+                    function abrir() {
+                        if (! url) return;
+                        window.abrirVisor({ url, tipo: tipo === 'pdf' ? 'pdf' : 'imagen', titulo: entrada.files[0]?.name || '' });
+                    }
+                    marco.addEventListener('click', abrir);
+                    marco.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); }
+                    });
+                    ampliar.addEventListener('click', abrir);
+                    quitar.addEventListener('click', () => { entrada.value = ''; limpiar(); });
+                })();
+            </script>
         </div>
     @endif
 @endsection

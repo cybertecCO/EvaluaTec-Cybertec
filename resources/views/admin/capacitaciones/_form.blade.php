@@ -98,11 +98,15 @@
                  centrada y los bordes sobrantes en gris claro (igual que
                  ServicioMiniaturas::generarMiniatura). --}}
             <figure class="shrink-0 w-full sm:w-64">
-                <div id="portada-marco" class="relative aspect-video rounded-lg overflow-hidden border border-gray-200"
+                <div id="portada-marco" class="relative aspect-video rounded-lg overflow-hidden border border-gray-200 {{ $urlPortadaActual ? 'ampliable' : '' }}"
+                     @if ($urlPortadaActual) role="button" tabindex="0" aria-label="Ver la miniatura en grande" @endif
                      style="background:{{ $urlPortadaActual ? '#f3f4f6' : 'transparent' }}">
                     <img id="portada-preview" alt="Vista previa de la miniatura"
                          src="{{ $urlPortadaActual }}" @if (! $urlPortadaActual) hidden @endif
                          class="absolute inset-0 w-full h-full object-contain">
+                    <span class="ampliable__lupa" aria-hidden="true" @if (! $urlPortadaActual) hidden @endif>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2M11 8.5v5M8.5 11h5"/></svg>
+                    </span>
                     {{-- [hidden] va en un contenedor sin display propio; con la
                          clase flex en el mismo elemento no se ocultaría. --}}
                     <div id="portada-vacia" @if ($urlPortadaActual) hidden @endif class="absolute inset-0">
@@ -150,6 +154,18 @@
                     vacia.hidden = !! url;
                     // Gris claro solo con imagen: es el relleno real de la miniatura.
                     marco.style.background = url ? '#f3f4f6' : 'transparent';
+                    // Con imagen el recuadro se puede ampliar (clic o Enter).
+                    marco.classList.toggle('ampliable', !! url);
+                    marco.querySelector('.ampliable__lupa').hidden = ! url;
+                    if (url) {
+                        marco.setAttribute('role', 'button');
+                        marco.tabIndex = 0;
+                        marco.setAttribute('aria-label', 'Ver la miniatura en grande');
+                    } else {
+                        marco.removeAttribute('role');
+                        marco.removeAttribute('tabindex');
+                        marco.removeAttribute('aria-label');
+                    }
                     if (url) imagen.src = url; else imagen.removeAttribute('src');
                     estado.textContent = texto;
                 }
@@ -183,6 +199,14 @@
                 });
 
                 quitar.addEventListener('click', restaurar);
+
+                function ampliar() {
+                    if (! imagen.hidden && imagen.src) window.abrirVisor({ url: imagen.src, titulo: 'Miniatura del curso' });
+                }
+                marco.addEventListener('click', ampliar);
+                marco.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ampliar(); }
+                });
             })();
         </script>
     </div>
